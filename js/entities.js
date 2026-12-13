@@ -440,9 +440,22 @@ class Treat {
     this.x = x; this.y = y; this.vx = vx; this.vy = vy;
     this.landed = false; this.life = 5; this.rot = 0; this.gone = false;
   }
-  update(dt) {
+  update(dt, daisy) {
     if (!this.landed) {
       this.vy += GRAV * dt;
+      // nose magnetism: in-flight treats curve gently toward Daisy so a
+      // mid-air catch feels like a satisfying snatch instead of a near miss
+      if (daisy) {
+        const b = daisy.bodyPos();
+        const dx = b.x - this.x, dy = b.y - this.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 34 && d > 1) {
+          this.vx += (dx / d) * 300 * dt;
+          this.vy += (dy / d) * 300 * dt;
+          const sp = Math.hypot(this.vx, this.vy);
+          if (sp > 200) { this.vx *= 200 / sp; this.vy *= 200 / sp; }
+        }
+      }
       this.x += this.vx * dt;
       this.y += this.vy * dt;
       this.rot += dt * 10;

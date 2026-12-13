@@ -20,7 +20,7 @@ const Game = {
   peds: [], butterflies: [], treats: [], cars: [],
 
   pedTimer: 1.2, bfTimer: 0, carTimer: 5, treatTimer: 3.5,
-  heartTimer: 0, confettiTimer: 0, winT: 0,
+  heartTimer: 0, confettiTimer: 0, winT: 0, flashT: 0,
   won: false,
 
   keys: new Set(),
@@ -132,15 +132,16 @@ const Game = {
     this._prevJumpHeld = input.jumpHeld;
 
     // gamepad merge
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    let gp = null;
-    for (const p of pads) if (p && p.connected) { gp = p; break; }
+    const gp = this.firstPad();
     if (gp) {
       this.padConnected = true;
       const ax = gp.axes[0] || 0;
+      const ay = gp.axes[1] || 0;
       if (ax < -0.35 || (gp.buttons[14] && gp.buttons[14].pressed)) input.left = true;
       if (ax > 0.35 || (gp.buttons[15] && gp.buttons[15].pressed)) input.right = true;
-      const jump = (gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[12] && gp.buttons[12].pressed);
+      if (ay < -0.35 || (gp.buttons[12] && gp.buttons[12].pressed)) input.up = true;
+      if (ay > 0.35 || (gp.buttons[13] && gp.buttons[13].pressed)) input.down = true;
+      const jump = gp.buttons[0] && gp.buttons[0].pressed;
       if (jump) input.jumpHeld = true; // level-hold: variable jump height works on pad too
       if (jump && !this.padPrev.jump) input.jumpPressed = true;
       this.padPrev.jump = jump;
@@ -148,13 +149,29 @@ const Game = {
         (gp.buttons[3] && gp.buttons[3].pressed);
       if (bark && !this.padPrev.bark) { input.barkPressed = true; this.barkQueued = true; }
       this.padPrev.bark = bark;
-      const start = gp.buttons[9] && gp.buttons[9].pressed;
-      if (start && !this.padPrev.start) this.togglePause();
-      this.padPrev.start = start;
-      const anyA = jump || bark || start;
+      const anyA = jump || bark;
       if (anyA && this.state === 'title') this.startGame();
     }
     return input;
+  },
+
+  firstPad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) if (p && p.connected) return p;
+    return null;
+  },
+
+  // Meta buttons polled even while paused / on the end screen, where the
+  // main input loop never runs: Start or Back resumes / restarts.
+  pollPadMeta() {
+    const gp = this.firstPad();
+    if (!gp) return;
+    const meta = (gp.buttons[9] && gp.buttons[9].pressed) || (gp.buttons[8] && gp.buttons[8].pressed);
+    if (meta && !this.padPrev.meta) {
+      if (this.state === 'pause') this.togglePause();
+      else if (this.state === 'end') this.restart();
+    }
+    this.padPrev.meta = meta;
   },
 
   rumble(ms, mag) {
@@ -255,6 +272,7 @@ const Game = {
       this.daisy.sit = true;
       this.daisy.x = 230; this.daisy.y = LAYOUT.groundY; this.daisy.vx = 0;
       this.daisy.baseY = LAYOUT.groundY;
+      this.daisy.facing = 1; // always face the cone and her owner
       this.owner.startPet(this.daisy);
       AudioSys.fanfare();
     } else {
@@ -264,7 +282,7 @@ const Game = {
 
   // ---------------- update ----------------
   update(dt) {
-    if (this.state === 'pause') return;
+    if (this.state === 'pause') { this.pollPadMeta(); return; }
     this.t += dt;
     Particles.update(dt);
     Popups.update(dt);
@@ -281,6 +299,7 @@ const Game = {
     }
 
     if (this.state === 'end') {
+      this.pollPadMeta();
       if (this.won) {
         this.winT += dt;
         this.owner.update(dt, this);
@@ -349,7 +368,7 @@ const Game = {
     this.peds = this.peds.filter(p => !p.gone);
     for (const b of this.butterflies) b.update(dt, this.t, this.daisy);
     this.butterflies = this.butterflies.filter(b => !b.gone);
-    for (const tr of this.treats) tr.update(dt);
+    for (const tr of this.treats) tr.update(dt, this.daisy);
     this.treats = this.treats.filter(tr => !tr.gone);
     for (const c of this.cars) c.update(dt);
     this.cars = this.cars.filter(c => !c.gone);
@@ -373,20 +392,39 @@ const Game = {
     this.butterflies = this.butterflies.filter(b => !b.gone);
     for (const tr of this.treats) {
       if (tr.gone) continue;
-      if (Math.hypot(tr.x - body.x, tr.y - body.y) < 9) {
+      const air = !tr.landed;
+      const dB = Math.hypot(tr.x - body.x, tr.y - body.y);
+      const dM = Math.hypot(tr.x - mouth.x, tr.y - mouth.y);
+      // airborne treats get a generous catch box plus the mouth point
+      if (dB < (air ? 12 : 9) || (air && dM < 9)) {
         tr.gone = true;
-        this.score += 20;
-        this.daisy.boostT = 5;
-        Popups.add(tr.x, tr.y - 10, 'YUM! +20', PAL.tongue);
-        Particles.crumbs(tr.x, tr.y);
-        Particles.sparkleBurst(tr.x, tr.y);
-        AudioSys.crunch();
+        this.daisy.boostT = air ? 6 : 5;
+        if (air) {
+          // mid-air snag: bonus points + the full dopamine treatment
+          this.score += 35;
+          Popups.add(tr.x, tr.y - 12, 'MIDAIR SNAG! +35', PAL.sunCore);
+          Particles.crumbs(tr.x, tr.y);
+          Particles.sparkleBurst(tr.x, tr.y);
+          for (let i = 0; i < 8; i++) {
+            Particles.confetti(tr.x + (Math.random() - 0.5) * 26, tr.y - 4);
+          }
+          this.flashT = 0.18; // brief golden screen pop
+          AudioSys.airSnag();
+          AudioSys.crunch();
+        } else {
+          this.score += 20;
+          Popups.add(tr.x, tr.y - 10, 'YUM! +20', PAL.tongue);
+          Particles.crumbs(tr.x, tr.y);
+          Particles.sparkleBurst(tr.x, tr.y);
+          AudioSys.crunch();
+        }
       }
     }
     this.treats = this.treats.filter(tr => !tr.gone);
 
-    // combo & timer
+    // combo, screen-flash decay & timer
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
+    if (this.flashT > 0) this.flashT -= dt;
     this.timeLeft -= dt;
     // after the first stretch of play the meter slowly fades if she stops earning
     if (ROUND_TIME - this.timeLeft > 20) {
@@ -414,6 +452,11 @@ const Game = {
     if (this.owner.active || this.state === 'end') this.owner.draw(ctx);
     for (const c of this.cars) c.draw(ctx);
     Particles.draw(ctx);
+    if (this.flashT > 0 && this.state === 'play') { // golden pop on a mid-air snag
+      ctx.globalAlpha = Math.min(this.flashT / 0.18, 1) * 0.22;
+      px(ctx, 0, 0, VW, VH, PAL.sunCore);
+      ctx.globalAlpha = 1;
+    }
     Popups.draw(ctx);
 
     if (this.state === 'play' || this.state === 'pause') this.drawHUD(ctx);
@@ -471,26 +514,27 @@ const Game = {
     const chip = (str, scale, y, color) => {
       const w = textWidth(str, scale), h = 7 * scale;
       ctx.globalAlpha = 0.55;
-      px(ctx, Math.round(VW / 2 - w / 2) - 5, y - 4, w + 10, h + 8, PAL.ink);
+      px(ctx, Math.round(VW / 2 - w / 2) - 5, y - 3, w + 10, h + 6, PAL.ink);
       ctx.globalAlpha = 1;
       drawTextC(ctx, str, VW / 2, y, color || PAL.paper, scale, null);
     };
-    chip('DAISY', 4, 26);
+    chip('DAISY', 4, 24);
     chip('SAVES THE DAY', 2, 58, PAL.sweaterLite);
     chip("A GOOD DOG'S BIG DAY ON HER CORNER LOT", 1, 80);
 
     if (Math.sin(this.t * 4) > -0.4) {
       chip('CLICK OR PRESS ANY KEY', 1, 130, PAL.sunMid);
     }
-    let y = 152;
+    let y = 150;
     const lines = [
       'ARROWS / WASD - RUN THE WHOLE YARD   SPACE - JUMP (HOLD FOR HEIGHT)',
       'J / K / X / Z OR CLICK - BARK AT PASSERS-BY',
     ];
-    if (this.padConnected) lines.push('GAMEPAD: STICK MOVE   A JUMP   X BARK');
+    if (this.padConnected) lines.push('GAMEPAD: STICK/D-PAD MOVE   A JUMP-HOLD   X BARK   START PAUSE');
     lines.push('CATCH BUTTERFLIES + TREATS TO FILL THE METER!');
     lines.push('TREATS GIVE A SUPER JUMP - HIGH FLYERS NEED IT!');
-    for (const ln of lines) { chip(ln, 1, y); y += 10; }
+    lines.push('SNAG A TREAT MIDAIR FOR A BONUS + CONFETTI!');
+    for (const ln of lines) { chip(ln, 1, y); y += 13; }
 
     const mline = Music.count > 0
       ? 'MUSIC: ' + Music.count + ' TRACKS SHUFFLING'
@@ -555,6 +599,7 @@ const Game = {
       this.daisy.sit = true;
       this.daisy.x = 230; this.daisy.y = LAYOUT.groundY;
       this.daisy.baseY = LAYOUT.groundY;
+      this.daisy.facing = 1; // always face the cone and her owner
       this.owner.startPet(this.daisy);
       for (let i = 0; i < 8; i++) Particles.heart(this.daisy.x + (Math.random() - 0.5) * 16, this.daisy.y - 26 - i * 5);
       for (let i = 0; i < 40; i++) {

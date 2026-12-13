@@ -158,6 +158,12 @@ const AudioSys = {
     this.noise(0.06, 0.18, 0.07, 1800, 'highpass');
     this.tone(300, 'square', 0.08, 0.12, 0.02, 180);
   },
+  airSnag() {
+    // bright rising arp for a mid-air treat catch
+    const seq = [784, 988, 1319, 1568];
+    seq.forEach((f, i) => this.tone(f, 'square', 0.09, 0.13, i * 0.05));
+    this.tone(2093, 'sine', 0.18, 0.1, seq.length * 0.05);
+  },
   scare() {
     this.tone(520, 'square', 0.16, 0.16, 0, 180);
     this.tone(760, 'triangle', 0.1, 0.1, 0.05, 300);
