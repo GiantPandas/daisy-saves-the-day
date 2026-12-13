@@ -122,7 +122,9 @@ const Game = {
     const input = {
       left: k.has('ArrowLeft') || k.has('KeyA'),
       right: k.has('ArrowRight') || k.has('KeyD'),
-      jumpHeld: k.has('Space') || k.has('ArrowUp') || k.has('KeyW'),
+      up: k.has('ArrowUp') || k.has('KeyW'),
+      down: k.has('ArrowDown') || k.has('KeyS'),
+      jumpHeld: k.has('Space'),
       jumpPressed: false, barkPressed: false,
     };
     // keyboard edges handled via held-once set in keydown; emulate edges here:
@@ -139,7 +141,8 @@ const Game = {
       if (ax < -0.35 || (gp.buttons[14] && gp.buttons[14].pressed)) input.left = true;
       if (ax > 0.35 || (gp.buttons[15] && gp.buttons[15].pressed)) input.right = true;
       const jump = (gp.buttons[0] && gp.buttons[0].pressed) || (gp.buttons[12] && gp.buttons[12].pressed);
-      if (jump && !this.padPrev.jump) { input.jumpPressed = true; input.jumpHeld = true; }
+      if (jump) input.jumpHeld = true; // level-hold: variable jump height works on pad too
+      if (jump && !this.padPrev.jump) input.jumpPressed = true;
       this.padPrev.jump = jump;
       const bark = (gp.buttons[1] && gp.buttons[1].pressed) || (gp.buttons[2] && gp.buttons[2].pressed) ||
         (gp.buttons[3] && gp.buttons[3].pressed);
@@ -216,13 +219,22 @@ const Game = {
       if (p.state === 'flee') continue;
       const d = Math.hypot(p.x - m.x, (LAYOUT.walkY - 10) - m.y);
       if (d < 82 && p.scare()) {
-        this.combo++;
-        this.comboT = 5;
-        const mult = Math.min(this.combo, 4);
-        const pts = p.pts * mult;
-        this.score += pts;
-        Popups.add(p.x, LAYOUT.walkY - 26, '+' + pts, PAL.sunMid);
-        AudioSys.scare();
+        if (p.type === 'mail') {
+          // never bark at the mail carrier: meter hit + owner scolding
+          this.score = Math.max(0, this.score - 30);
+          this.combo = 0; this.comboT = 0;
+          Popups.add(p.x, LAYOUT.walkY - 26, '-30', PAL.hydrant);
+          AudioSys.scare();
+          this.owner.yell();
+        } else {
+          this.combo++;
+          this.comboT = 5;
+          const mult = Math.min(this.combo, 4);
+          const pts = p.pts * mult;
+          this.score += pts;
+          Popups.add(p.x, LAYOUT.walkY - 26, '+' + pts, PAL.sunMid);
+          AudioSys.scare();
+        }
       }
     }
   },
@@ -242,6 +254,7 @@ const Game = {
     if (this.won) {
       this.daisy.sit = true;
       this.daisy.x = 230; this.daisy.y = LAYOUT.groundY; this.daisy.vx = 0;
+      this.daisy.baseY = LAYOUT.groundY;
       this.owner.startPet(this.daisy);
       AudioSys.fanfare();
     } else {
@@ -375,6 +388,10 @@ const Game = {
     // combo & timer
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     this.timeLeft -= dt;
+    // after the first stretch of play the meter slowly fades if she stops earning
+    if (ROUND_TIME - this.timeLeft > 20) {
+      this.score = Math.max(0, this.score - dt * 1.2);
+    }
     if (this.timeLeft <= 0) { this.timeLeft = 0; this.endRound(); }
   },
 
@@ -436,37 +453,49 @@ const Game = {
     const tCol = secs <= 10 && Math.sin(this.t * 8) > 0 ? PAL.hydrant : PAL.paper;
     drawTextC(ctx, String(secs), VW / 2, 6, tCol, 2, PAL.ink);
 
+    if (ROUND_TIME - this.timeLeft > 20 && Math.sin(this.t * 5) > -0.2) {
+      const msg = 'METER FADING!';
+      drawTextC(ctx, msg, VW / 2, 26, PAL.hydrant, 1, PAL.ink);
+    }
+
     if (AudioSys.muted) drawText(ctx, 'MUTED', mx + mw - textWidth('MUTED', 1), 27, PAL.hydrant, 1, PAL.ink);
 
     if (this.t < 9 && this.state === 'play') {
-      ctx.globalAlpha = 0.7; px(ctx, 6, VH - 16, 268, 12, PAL.ink); ctx.globalAlpha = 1;
-      drawText(ctx, 'ARROWS MOVE  SPACE JUMP  J BARK  P PAUSE', 10, VH - 13, PAL.paper, 1, null);
+      ctx.globalAlpha = 0.7; px(ctx, 6, VH - 16, 280, 12, PAL.ink); ctx.globalAlpha = 1;
+      drawText(ctx, 'WASD/ARROWS RUN  SPACE JUMP  J BARK  P PAUSE', 10, VH - 13, PAL.paper, 1, null);
     }
   },
 
   drawTitle(ctx) {
-    drawTextC(ctx, 'DAISY', VW / 2, 30, PAL.paper, 4, PAL.ink);
-    drawTextC(ctx, 'SAVES THE DAY', VW / 2, 62, PAL.sweaterLite, 2, PAL.ink);
-    drawTextC(ctx, "A GOOD DOG'S BIG DAY ON HER CORNER LOT", VW / 2, 84, PAL.paper, 1, PAL.ink);
+    // readability without drop shadows: soft translucent panels behind the text
+    const chip = (str, scale, y, color) => {
+      const w = textWidth(str, scale), h = 7 * scale;
+      ctx.globalAlpha = 0.55;
+      px(ctx, Math.round(VW / 2 - w / 2) - 5, y - 4, w + 10, h + 8, PAL.ink);
+      ctx.globalAlpha = 1;
+      drawTextC(ctx, str, VW / 2, y, color || PAL.paper, scale, null);
+    };
+    chip('DAISY', 4, 26);
+    chip('SAVES THE DAY', 2, 58, PAL.sweaterLite);
+    chip("A GOOD DOG'S BIG DAY ON HER CORNER LOT", 1, 80);
 
     if (Math.sin(this.t * 4) > -0.4) {
-      drawTextC(ctx, 'CLICK OR PRESS ANY KEY', VW / 2, 132, PAL.sunMid, 1, PAL.ink);
+      chip('CLICK OR PRESS ANY KEY', 1, 130, PAL.sunMid);
     }
-    let y = 156;
+    let y = 152;
     const lines = [
-      'ARROWS / A D - RUN     SPACE / W - JUMP',
+      'ARROWS / WASD - RUN THE WHOLE YARD   SPACE - JUMP (HOLD FOR HEIGHT)',
       'J / K / X / Z OR CLICK - BARK AT PASSERS-BY',
     ];
     if (this.padConnected) lines.push('GAMEPAD: STICK MOVE   A JUMP   X BARK');
     lines.push('CATCH BUTTERFLIES + TREATS TO FILL THE METER!');
-    lines.push('TREATS ALSO GIVE A SUPER JUMP FOR HIGH FLYERS!');
-    for (const ln of lines) { drawTextC(ctx, ln, VW / 2, y, PAL.paper, 1, PAL.ink); y += 10; }
+    lines.push('TREATS GIVE A SUPER JUMP - HIGH FLYERS NEED IT!');
+    for (const ln of lines) { chip(ln, 1, y); y += 10; }
 
     const mline = Music.count > 0
       ? 'MUSIC: ' + Music.count + ' TRACKS SHUFFLING'
       : 'ADD .OGG TRACKS TO MUSIC/ FOR TUNES';
-    ctx.globalAlpha = 0.7; px(ctx, VW / 2 - textWidth(mline, 1) / 2 - 4, VH - 14, textWidth(mline, 1) + 8, 11, PAL.ink); ctx.globalAlpha = 1;
-    drawTextC(ctx, mline, VW / 2, VH - 12, PAL.sunMid, 1, null);
+    chip(mline, 1, VH - 12, PAL.sunMid);
   },
 
   drawEnd(ctx) {
@@ -525,6 +554,7 @@ const Game = {
       this.score = 342;
       this.daisy.sit = true;
       this.daisy.x = 230; this.daisy.y = LAYOUT.groundY;
+      this.daisy.baseY = LAYOUT.groundY;
       this.owner.startPet(this.daisy);
       for (let i = 0; i < 8; i++) Particles.heart(this.daisy.x + (Math.random() - 0.5) * 16, this.daisy.y - 26 - i * 5);
       for (let i = 0; i < 40; i++) {
@@ -563,7 +593,7 @@ const Game = {
 
     Particles.ring(m.x, m.y);
     Particles.sparkleBurst(258, 150);
-    Popups.add(118, LAYOUT.walkY - 26, '+25', PAL.sunMid);
+    Popups.add(118, LAYOUT.walkY - 26, '-30', PAL.hydrant); // barking at the mailman hurts
     Popups.add(258, 142, '+15', PAL.sunMid);
     for (let i = 0; i < 20; i++) { Particles.update(1 / 60); }
     this.daisy.barkT = 0.25;

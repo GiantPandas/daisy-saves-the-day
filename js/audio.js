@@ -13,6 +13,7 @@ const AudioSys = {
   sfxVol: 0.8,
   muted: false,
   started: false,
+  barkBuf: null, // real DaisyBork.ogg when present
 
   // Must be called from a user gesture (click / keypress).
   init() {
@@ -29,7 +30,18 @@ const AudioSys = {
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = this.muted ? 0 : this.sfxVol;
     this.sfxGain.connect(this.ctx.destination);
+    this.loadBark();
     Music.load().then(() => Music.start());
+  },
+
+  // Real recorded bark from sfx/DaisyBork.ogg; synth fallback stays for
+  // browsers/servers where the file is missing.
+  async loadBark() {
+    try {
+      const r = await fetch('sfx/DaisyBork.ogg');
+      if (!r.ok) return;
+      this.barkBuf = await this.ctx.decodeAudioData(await r.arrayBuffer());
+    } catch (e) { /* stay on synth barks */ }
   },
 
   setMusicVol(v) {
@@ -86,6 +98,14 @@ const AudioSys = {
 
   // ---------- game SFX ----------
   woof() {
+    if (this.barkBuf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.barkBuf;
+      src.playbackRate.value = 0.9 + Math.random() * 0.25; // slight variety per bark
+      src.connect(this.sfxGain);
+      src.start();
+      return;
+    }
     // three bark flavors so repeated barks don't feel robotic
     const v = Math.random();
     if (v < 0.34) this._bark(1.25, 0.10, 0.22);   // high yap

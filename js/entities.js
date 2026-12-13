@@ -10,6 +10,9 @@ const GRAV = 760;
 const DAISY_SPEED = 95;
 const DAISY_BOOST_SPEED = 152;
 const DAISY_JUMP = -272;
+// Daisy is a small Shitzu/Pom mix; people are full-size humans next to her.
+const DAISY_SCALE = 0.8;
+const PED_SCALE = 1.25;
 
 // ---------------- particles & popups ----------------
 const Particles = {
@@ -101,7 +104,7 @@ const Popups = {
 // ---------------- Daisy ----------------
 class Daisy {
   constructor() {
-    this.x = 240; this.y = LAYOUT.groundY;
+    this.x = 240; this.y = LAYOUT.groundY; this.baseY = 224;
     this.vx = 0; this.vy = 0; this.facing = 1;
     this.onGround = true; this.coyote = 0; this.jumpBuf = 0;
     this.phase = 0; this.animT = 0;
@@ -109,8 +112,8 @@ class Daisy {
     this.blinkT = 2.5; this.sit = false;
   }
 
-  mouthPos() { return { x: this.x + this.facing * 11, y: this.y - 15 }; }
-  bodyPos() { return { x: this.x, y: this.y - 10 }; }
+  mouthPos() { return { x: this.x + this.facing * 9, y: this.y - 12 }; }
+  bodyPos() { return { x: this.x, y: this.y - 8 }; }
 
   update(dt, input) {
     this.animT += dt;
@@ -140,11 +143,21 @@ class Daisy {
 
     this.vy = Math.min(this.vy + GRAV * dt, 430);
     this.x = clamp(this.x + this.vx * dt, 14, 408);
-    this.y += this.vy * dt;
 
-    if (this.y >= LAYOUT.groundY) {
-      if (!this.onGround && this.vy > 120) Particles.dust(this.x, LAYOUT.groundY);
-      this.y = LAYOUT.groundY; this.vy = 0;
+    // depth: run the whole front yard, not just side to side
+    let vdir = 0;
+    if (input.up) vdir -= 1;
+    if (input.down) vdir += 1;
+    if (this.onGround && vdir !== 0) {
+      this.baseY = clamp(this.baseY + vdir * 62 * dt, 206, 231);
+      this.y = this.baseY;
+    }
+
+    if (!this.onGround) this.y += this.vy * dt;
+
+    if (this.y >= this.baseY) {
+      if (!this.onGround && this.vy > 120) Particles.dust(this.x, this.baseY);
+      this.y = this.baseY; this.vy = 0;
       if (!this.onGround) this.coyote = 0.1;
       this.onGround = true;
     } else {
@@ -159,16 +172,16 @@ class Daisy {
   }
 
   drawShadow(ctx) {
-    const air = LAYOUT.groundY - this.y;
-    const rx = clamp(9 - air / 10, 4, 9);
-    blob(ctx, this.x, LAYOUT.groundY + 2, rx, 2, PAL.grassDark);
+    const air = this.baseY - this.y;
+    const rx = clamp(7 - air / 10, 3, 7);
+    blob(ctx, this.x, this.baseY + 2, rx, 2, PAL.grassDark);
   }
 
   draw(ctx) {
     this.drawShadow(ctx);
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(this.y));
-    ctx.scale(this.facing, 1);
+    ctx.scale(this.facing * DAISY_SCALE, DAISY_SCALE);
     if (this.sit) this._drawSit(ctx);
     else this._drawStand(ctx);
     ctx.restore();
@@ -325,7 +338,7 @@ class Pedestrian {
     this.drawShadow(ctx);
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(LAYOUT.walkY));
-    ctx.scale(this.dir, 1);
+    ctx.scale(this.dir * PED_SCALE, PED_SCALE);
     const flee = this.state === 'flee';
     const sniff = this.state === 'sniff';
     const sway = Math.round(Math.sin(this.phase) * 2);
@@ -482,6 +495,16 @@ class Owner {
     this.y = LAYOUT.groundY; // stand on the lawn beside her, not on the porch
     this.facing = -1;
   }
+
+  // Storm out onto the porch after she barks at the mail carrier.
+  yell() {
+    this.active = true;
+    this.state = 'yell';
+    this.t = 0;
+    this.x = 150;
+    this.y = LAYOUT.houseBaseY;
+    this.facing = 1;
+  }
   // returns hand world position while winding up
   handPos() {
     const p = clamp(this.t / 0.55, 0, 1);
@@ -505,12 +528,15 @@ class Owner {
       if (this.t > 1.4) { this.state = 'idle'; this.active = false; }
     } else if (this.state === 'pet') {
       this.t += dt;
+    } else if (this.state === 'yell') {
+      this.t += dt;
+      if (this.t > 3) { this.state = 'idle'; this.active = false; }
     }
   }
   draw(ctx) {
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(this.y));
-    ctx.scale(this.facing, 1);
+    ctx.scale(this.facing * PED_SCALE, PED_SCALE);
     px(ctx, -3, -6, 2, 6, '#7a5a3b');
     px(ctx, 1, -6, 2, 6, '#7a5a3b');
     px(ctx, -4, -13, 8, 7, '#f0a24a');
@@ -532,11 +558,25 @@ class Owner {
       // arm reaches toward Daisy (local +x is his front, mirrored by facing)
       linePix(ctx, 4, -12, 10, -16 + bob, '#f0a24a');
       px(ctx, 9, -17 + bob, 3, 2, '#f2c9a0');
+    } else if (this.state === 'yell') {
+      // one arm jabbing toward the offender
+      linePix(ctx, 4, -13, 11, -19, '#f0a24a');
+      px(ctx, 10, -20, 3, 2, '#f2c9a0');
     } else {
       px(ctx, -5, -12, 2, 5, '#f0a24a');
       px(ctx, 3, -12, 2, 5, '#f0a24a');
     }
     ctx.restore();
+
+    if (this.state === 'yell') {
+      const msg = 'NO DAISY! NOT THE MAILMAN!';
+      const w = textWidth(msg, 1);
+      const bx = clamp(this.x + 40, w / 2 + 6, VW - w / 2 - 6);
+      ctx.globalAlpha = 0.65;
+      px(ctx, bx - w / 2 - 4, this.y - 42, w + 8, 11, PAL.ink);
+      ctx.globalAlpha = 1;
+      drawTextC(ctx, msg, bx, this.y - 40, PAL.paper, 1, null);
+    }
   }
 }
 

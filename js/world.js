@@ -265,13 +265,19 @@ const World = {
     plot(ctx, 404, 211, PAL.fur); plot(ctx, 412, 211, PAL.fur);
     plot(ctx, 408, 207, PAL.fur); plot(ctx, 408, 215, PAL.fur);
 
-    // fire hydrant on the sidewalk
-    px(ctx, 94, 236, 6, 8, PAL.hydrant);
-    blob(ctx, 97, 236, 3, 2, PAL.hydrant);
-    px(ctx, 96, 232, 3, 3, PAL.hydrantDark);
-    blob(ctx, 93, 239, 1.5, 1.5, PAL.hydrantDark);
-    blob(ctx, 101, 239, 1.5, 1.5, PAL.hydrantDark);
-    px(ctx, 93, 244, 8, 1, PAL.concreteShade);
+    // fire hydrant on the sidewalk (slim and tall, not squat)
+    px(ctx, 93, 243, 9, 2, PAL.concreteShade);   // base plate
+    px(ctx, 95, 233, 6, 10, PAL.hydrant);        // barrel
+    px(ctx, 99, 233, 2, 10, PAL.hydrantDark);    // shaded side
+    px(ctx, 95, 240, 6, 1, PAL.hydrantDark);     // base ring
+    blob(ctx, 98, 232, 3.5, 2.5, PAL.hydrant);   // dome
+    px(ctx, 97, 228, 3, 3, PAL.hydrantDark);     // pentagon nut
+    plot(ctx, 98, 228, PAL.metal);
+    blob(ctx, 93, 237, 2, 2, PAL.hydrantDark);   // side nozzles
+    blob(ctx, 103, 237, 2, 2, PAL.hydrantDark);
+    plot(ctx, 92, 237, PAL.metal);
+    plot(ctx, 104, 237, PAL.metal);
+    px(ctx, 95, 236, 6, 1, PAL.hydrantDark);     // mid flange
 
     // street lamp on the left
     px(ctx, 14, 206, 3, 38, PAL.metalDark);

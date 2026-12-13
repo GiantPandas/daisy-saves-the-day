@@ -29,8 +29,8 @@ playlist fetch will be blocked by the browser.)
 
 | Action        | Keyboard / Mouse              | Gamepad              |
 | ------------- | ----------------------------- | -------------------- |
-| Run           | Arrows or A/D                 | Left stick / D-pad   |
-| Jump          | Space, W or Up                | A                    |
+| Run (full yard depth included) | Arrows or WASD    | Left stick / D-pad   |
+| Jump          | Space (hold for height)       | A (hold for height)  |
 | Bark          | J, K, X, Z or click           | X / B / Y            |
 | Pause         | P or Esc                      | Start                |
 | Restart       | R                             | —                    |
@@ -41,9 +41,10 @@ Volume sliders for music and SFX live on the pause screen (persisted).
 ## Scoring
 
 - Scare a passer-by with a bark: +10 (jogger +15, mailman +25), combo multiplier up to x4
-- Catch a butterfly mid-air: +15
+- **Never bark at the mail carrier**: −30 and the owner storms out yelling "No Daisy! Not the mailman!"
+- Catch a butterfly mid-air: +15 (low ones with a normal jump, high ones only on the treat super-jump)
 - Catch a tossed treat: +20, a 5-second speed boost **and a super jump** — high butterflies up top are only catchable while boosted
-- Reach **300 points** in 90 seconds → pets + ice cream ending
+- Reach **300 points** in 90 seconds → pets + ice cream ending. After the first 20 seconds the meter slowly decays, so keep earning!
 
 ## Layout
 
