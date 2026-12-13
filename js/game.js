@@ -472,7 +472,7 @@ const Game = {
 
   drawHUD(ctx) {
     drawBoneIcon(ctx, 8, 10, PAL.fur, PAL.furDeep);
-    drawText(ctx, String(this.score), 22, 7, PAL.paper, 2, PAL.ink);
+    drawText(ctx, String(Math.round(this.score)), 22, 7, PAL.paper, 2, PAL.ink);
 
     if (this.combo >= 2) {
       drawText(ctx, 'COMBO X' + Math.min(this.combo, 4), 8, 24, PAL.sunMid, 1, PAL.ink);
@@ -547,7 +547,7 @@ const Game = {
       ctx.globalAlpha = 0.5; px(ctx, 0, 0, VW, VH, PAL.ink); ctx.globalAlpha = 1;
       drawTextC(ctx, "TIME'S UP!", VW / 2, 56, PAL.paper, 3, PAL.ink);
       drawTextC(ctx, 'THE ICE CREAM AWAITS ANOTHER DAY...', VW / 2, 84, PAL.paper, 1, PAL.ink);
-      drawTextC(ctx, 'SCORE ' + this.score + ' / ' + TARGET_SCORE, VW / 2, 98, PAL.sunMid, 1, PAL.ink);
+      drawTextC(ctx, 'SCORE ' + Math.round(this.score) + ' / ' + TARGET_SCORE, VW / 2, 98, PAL.sunMid, 1, PAL.ink);
       if (Math.sin(this.t * 4) > -0.4) {
         drawTextC(ctx, 'PRESS R TO TRY AGAIN', VW / 2, 122, PAL.sunMid, 1, PAL.ink);
       }
@@ -557,7 +557,7 @@ const Game = {
   drawEndWinText(ctx) {
     drawTextC(ctx, 'GOOD DOG DAISY!', VW / 2, 14, PAL.paper, 3, PAL.ink);
     drawTextC(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 42, PAL.sunMid, 1, PAL.ink);
-    drawTextC(ctx, 'SCORE ' + this.score, VW / 2, 56, PAL.paper, 1, PAL.ink);
+    drawTextC(ctx, 'SCORE ' + Math.round(this.score), VW / 2, 56, PAL.paper, 1, PAL.ink);
     if (Math.sin(this.t * 4) > -0.4) {
       drawTextC(ctx, 'PRESS R TO PLAY AGAIN', VW / 2, 236, PAL.sunMid, 1, PAL.ink);
     }
