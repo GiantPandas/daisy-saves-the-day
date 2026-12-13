@@ -41,9 +41,9 @@ const Particles = {
       life: 1.1, max: 1.1, type: 'heart',
     });
   },
-  confetti(x) {
+  confetti(x, y = -4) {
     const cols = ['#ff7a59', '#2fb5a5', '#ffe14f', '#ff7fa8', '#4f8fdc'];
-    this.emit(x, -4, (Math.random() - 0.5) * 16, 24 + Math.random() * 20, 10, 3.2, cols[Math.floor(Math.random() * cols.length)], 2);
+    this.emit(x, y, (Math.random() - 0.5) * 16, 24 + Math.random() * 20, 10, 3.2, cols[Math.floor(Math.random() * cols.length)], 2);
   },
   crumbs(x, y) {
     for (let i = 0; i < 6; i++) {

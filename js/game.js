@@ -20,7 +20,7 @@ const Game = {
   peds: [], butterflies: [], treats: [], cars: [],
 
   pedTimer: 1.2, bfTimer: 0, carTimer: 5, treatTimer: 3.5,
-  heartTimer: 0, confettiTimer: 0,
+  heartTimer: 0, confettiTimer: 0, winT: 0,
   won: false,
 
   keys: new Set(),
@@ -239,6 +239,7 @@ const Game = {
   endRound() {
     this.won = this.score >= TARGET_SCORE;
     this.state = 'end';
+    this.winT = 0;
     if (this.won) {
       this.daisy.sit = true;
       this.daisy.x = 230; this.daisy.y = LAYOUT.groundY; this.daisy.vx = 0;
@@ -269,6 +270,7 @@ const Game = {
 
     if (this.state === 'end') {
       if (this.won) {
+        this.winT += dt;
         this.owner.update(dt, this);
         this.heartTimer -= dt;
         if (this.heartTimer <= 0) {
@@ -278,7 +280,9 @@ const Game = {
         this.confettiTimer -= dt;
         if (this.confettiTimer <= 0) {
           this.confettiTimer = 0.1;
-          Particles.confetti(Math.random() * VW);
+          // fall through the zoom window, not off-screen elsewhere
+          Particles.confetti(this.daisy.x + (Math.random() - 0.5) * 150,
+            this.daisy.y - 80 - Math.random() * 40);
         }
       }
       return;
@@ -377,14 +381,9 @@ const Game = {
   render() {
     const ctx = this.ctx;
 
-    // reward screen: full-bleed close-up of Daisy licking her ice cream
+    // reward screen: camera zooms onto Daisy in the normal scene, cone beside her
     if (this.state === 'end' && this.won) {
-      this.drawCloseup(ctx, this.t);
-      Particles.draw(ctx);
-      this.drawEndWinText(ctx);
-      if (this.errorMsg && this.shotMode) {
-        drawText(ctx, 'ERR: ' + this.errorMsg.slice(0, 60), 4, VH - 10, '#ff4040', 1, null);
-      }
+      this.drawWinZoom(ctx);
       return;
     }
 
@@ -490,78 +489,30 @@ const Game = {
     }
   },
 
-  // Giant close-up: Daisy's face, tongue out, licking the cone.
-  drawCloseup(ctx, t) {
-    // warm backdrop bands
-    px(ctx, 0, 0, VW, 96, PAL.skyHorizon);
-    px(ctx, 0, 96, VW, 100, PAL.haze);
-    px(ctx, 0, 196, VW, VH - 196, PAL.grass);
-    for (let x = 0; x < VW; x += 2) plot(ctx, x, 195 + (x % 4), PAL.haze);
-    blob(ctx, 430, 40, 16, 16, PAL.sunMid);
-    blob(ctx, 430, 40, 12, 12, PAL.sunCore);
+  // Camera zoom onto sitting Daisy in the normal scene, with her cone.
+  drawWinZoom(ctx) {
+    const Z = 2.6 + Math.min(this.winT, 1) * 0.8; // ease into the close-up
+    ctx.save();
+    ctx.translate(VW / 2, VH / 2);
+    ctx.scale(Z, Z);
+    ctx.translate(-(this.daisy.x + 4), -(this.daisy.y - 12)); // center her head
+    World.draw(ctx, this.t);
+    for (const b of this.butterflies) b.draw(ctx, this.t);
+    this.owner.draw(ctx); // still petting her
+    this.daisy.draw(ctx);
 
-    const lick = (Math.sin(t * 3.2) + 1) / 2; // tongue extension 0..1
-    const cx = 200, cy = 148;
-
-    // floppy ears attached to the head
-    blob(ctx, cx - 34, cy - 8, 12, 17, PAL.furShade);
-    blob(ctx, cx - 33, cy - 12, 10, 15, PAL.fur);
-    blob(ctx, cx + 34, cy - 8, 12, 17, PAL.furShade);
-    blob(ctx, cx + 33, cy - 12, 10, 15, PAL.fur);
-
-    // head with silhouette rim + fluffy top tuft
-    blob(ctx, cx, cy, 38, 34, PAL.furDeep);
-    blob(ctx, cx, cy, 36, 32, PAL.fur);
-    blob(ctx, cx - 8, cy - 30, 10, 6, PAL.fur);
-    blob(ctx, cx + 8, cy - 29, 9, 5, PAL.fur);
-
-    // shiny eyes tracking the cone + blush cheeks
-    px(ctx, cx - 20, cy - 10, 6, 8, PAL.eye);
-    px(ctx, cx + 14, cy - 10, 6, 8, PAL.eye);
-    plot(ctx, cx - 15, cy - 9, '#ffffff');
-    plot(ctx, cx + 19, cy - 9, '#ffffff');
-    px(ctx, cx - 30, cy + 6, 5, 3, PAL.tongue);
-    px(ctx, cx + 24, cy + 6, 5, 3, PAL.tongue);
-
-    // muzzle, nose, open happy mouth
-    blob(ctx, cx + 2, cy + 12, 17, 12, PAL.fur);
-    blob(ctx, cx + 2, cy + 5, 7, 5, PAL.nose);
-    blob(ctx, cx + 4, cy + 20, 11, 7, '#7a3030');
-
-    // thick tongue reaching up and over to the scoop (drawn over the cone)
-    const tipX = cx + 52 + lick * 12;
-    const tipY = cy + 10 - lick * 12;
-
-    // the ice cream cone, held up at her face
-    const ix = cx + 78, iy = cy - 8;
-    blob(ctx, ix, iy, 22, 20, PAL.furDeep); // scoop rim
-    blob(ctx, ix, iy, 21, 19, '#fff3d6');   // vanilla scoop
-    blob(ctx, ix - 10, iy + 15, 5, 6, '#fff3d6'); // melting drips
-    blob(ctx, ix + 9, iy + 16, 5, 7, '#fff3d6');
-    plot(ctx, ix - 8, iy - 5, '#ff7fa8');
-    plot(ctx, ix + 3, iy + 3, '#4fb6ff');
-    plot(ctx, ix + 8, iy - 7, '#ffe14f');
-    plot(ctx, ix - 2, iy + 9, '#ff7fa8');
-    px(ctx, ix - 2, iy - 23, 5, 5, '#e23b3b'); // cherry
-    linePix(ctx, ix, iy - 23, ix + 4, iy - 30, '#4a7a3a');
-    for (let ry = 0; ry < 15; ry++) { // tapered cone with tilt
-      const yy = iy + 19 + ry * 2;
-      const hw = 16 - ry;
-      const xo = Math.round((yy - iy - 19) * 0.3);
-      px(ctx, ix - hw + xo, yy, hw * 2 + 1, 2, '#e0a458');
+    // the pixel cone standing right beside her paws
+    drawMap(ctx, SPRITES.ICE_CREAM, this.daisy.x + 12, this.daisy.y - 9, SPRITES.ICE_CREAM_PAL, 1);
+    if (Math.sin(this.t * 3.2) > 0.2) { // mid-lick: tongue tip + sparkle at the scoop
+      px(ctx, this.daisy.x + 11, this.daisy.y - 11, 2, 2, '#ff5f84');
+      drawMap(ctx, SPRITES.SPARKLE, this.daisy.x + 20, this.daisy.y - 16, { X: PAL.sunMid }, 1);
     }
-    linePix(ctx, ix - 10, iy + 20, ix + 5, iy + 45, '#c98d43');
-    linePix(ctx, ix + 10, iy + 20, ix - 2, iy + 43, '#c98d43');
+    Particles.draw(ctx);
+    ctx.restore();
 
-    // tongue last so the tip lands on the scoop where it licks
-    for (let i = 0; i <= 7; i++) {
-      const p = i / 7;
-      px(ctx, lerp(cx + 8, tipX, p), lerp(cy + 24, tipY, p) - Math.sin(p * Math.PI) * 4,
-        9 - Math.round(p * 4), 6, '#ff5f84');
-    }
-    if (lick > 0.75) {
-      drawMap(ctx, SPRITES.SPARKLE, ix + 20, iy - 20, { X: PAL.sunMid }, 1);
-      px(ctx, ix - 14, iy + 18, 3, 4, '#ff5f84'); // lick splash
+    this.drawEndWinText(ctx);
+    if (this.errorMsg && this.shotMode) {
+      drawText(ctx, 'ERR: ' + this.errorMsg.slice(0, 60), 4, VH - 10, '#ff4040', 1, null);
     }
   },
 
@@ -575,8 +526,12 @@ const Game = {
       this.daisy.x = 230; this.daisy.y = LAYOUT.groundY;
       this.owner.startPet(this.daisy);
       for (let i = 0; i < 8; i++) Particles.heart(this.daisy.x + (Math.random() - 0.5) * 16, this.daisy.y - 26 - i * 5);
-      for (let i = 0; i < 40; i++) Particles.confetti(Math.random() * VW);
-      for (let i = 0; i < 90; i++) Particles.update(1 / 60); // let confetti fall into frame
+      for (let i = 0; i < 40; i++) {
+        Particles.confetti(this.daisy.x + (Math.random() - 0.5) * 150,
+          this.daisy.y - 90 + Math.random() * 80);
+      }
+      for (let i = 0; i < 150; i++) Particles.update(1 / 60); // let confetti settle into frame
+      this.winT = 1;
       this.t = 2.2;
       return;
     }
