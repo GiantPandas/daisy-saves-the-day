@@ -80,9 +80,10 @@ const Game = {
   spawnButterfly() {
     const zone = Math.random();
     let x, y;
-    if (zone < 0.4) { x = 16 + Math.random() * 70; y = 150 + Math.random() * 35; }
-    else if (zone < 0.75) { x = 100 + Math.random() * 290; y = 145 + Math.random() * 55; }
-    else { x = 150 + Math.random() * 250; y = 190 + Math.random() * 24; }
+    if (zone < 0.3) { x = 16 + Math.random() * 70; y = 150 + Math.random() * 35; }
+    else if (zone < 0.6) { x = 100 + Math.random() * 290; y = 145 + Math.random() * 55; }
+    else if (zone < 0.82) { x = 150 + Math.random() * 250; y = 190 + Math.random() * 24; }
+    else { x = 60 + Math.random() * 330; y = 98 + Math.random() * 37; } // high flyers need the super jump
     this.butterflies.push(new Butterfly(x, y));
   },
 
@@ -256,6 +257,8 @@ const Game = {
     Popups.update(dt);
 
     if (this.state === 'title') {
+      this.readInput(); // poll pads so a gamepad button can start the game
+      this.barkQueued = false;
       this.daisy.update(dt, {});
       for (const b of this.butterflies) b.update(dt, this.t, this.daisy);
       for (const c of this.cars) c.update(dt);
@@ -301,9 +304,11 @@ const Game = {
     // spawning & pacing ramps up over the round
     const progress = 1 - this.timeLeft / ROUND_TIME;
     this.pedTimer -= dt;
-    if (this.pedTimer <= 0 && this.peds.length < 4) {
+    // the crowd thickens as the clock runs down
+    const cap = 2 + Math.floor(progress * 4);
+    if (this.pedTimer <= 0 && this.peds.length < cap) {
       this.peds.push(new Pedestrian());
-      this.pedTimer = Math.max(3.0, 5.6 - progress * 2.6);
+      this.pedTimer = Math.max(1.5, 5.2 - progress * 3.7);
     }
     this.bfTimer -= dt;
     if (this.bfTimer <= 0 && this.butterflies.length < 5) {
@@ -371,6 +376,18 @@ const Game = {
   // ---------------- render ----------------
   render() {
     const ctx = this.ctx;
+
+    // reward screen: full-bleed close-up of Daisy licking her ice cream
+    if (this.state === 'end' && this.won) {
+      this.drawCloseup(ctx, this.t);
+      Particles.draw(ctx);
+      this.drawEndWinText(ctx);
+      if (this.errorMsg && this.shotMode) {
+        drawText(ctx, 'ERR: ' + this.errorMsg.slice(0, 60), 4, VH - 10, '#ff4040', 1, null);
+      }
+      return;
+    }
+
     World.draw(ctx, this.t);
 
     for (const tr of this.treats) tr.draw(ctx);
@@ -441,7 +458,8 @@ const Game = {
       'J / K / X / Z OR CLICK - BARK AT PASSERS-BY',
     ];
     if (this.padConnected) lines.push('GAMEPAD: STICK MOVE   A JUMP   X BARK');
-    lines.push('CATCH BUTTERFLIES AND TREATS - FILL THE METER!');
+    lines.push('CATCH BUTTERFLIES + TREATS TO FILL THE METER!');
+    lines.push('TREATS ALSO GIVE A SUPER JUMP FOR HIGH FLYERS!');
     for (const ln of lines) { drawTextC(ctx, ln, VW / 2, y, PAL.paper, 1, PAL.ink); y += 10; }
 
     const mline = Music.count > 0
@@ -452,16 +470,7 @@ const Game = {
   },
 
   drawEnd(ctx) {
-    if (this.won) {
-      // ice cream reward next to sitting Daisy, big enough to admire
-      drawMap(ctx, SPRITES.ICE_CREAM, this.daisy.x - 46, LAYOUT.groundY - 27, SPRITES.ICE_CREAM_PAL, 3);
-      drawTextC(ctx, 'GOOD DOG DAISY!', VW / 2, 34, PAL.paper, 3, PAL.ink);
-      drawTextC(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 62, PAL.sunMid, 1, PAL.ink);
-      drawTextC(ctx, 'SCORE ' + this.score, VW / 2, 76, PAL.paper, 1, PAL.ink);
-      if (Math.sin(this.t * 4) > -0.4) {
-        drawTextC(ctx, 'PRESS R TO PLAY AGAIN', VW / 2, 100, PAL.sunMid, 1, PAL.ink);
-      }
-    } else {
+    if (!this.won) {
       ctx.globalAlpha = 0.5; px(ctx, 0, 0, VW, VH, PAL.ink); ctx.globalAlpha = 1;
       drawTextC(ctx, "TIME'S UP!", VW / 2, 56, PAL.paper, 3, PAL.ink);
       drawTextC(ctx, 'THE ICE CREAM AWAITS ANOTHER DAY...', VW / 2, 84, PAL.paper, 1, PAL.ink);
@@ -469,6 +478,90 @@ const Game = {
       if (Math.sin(this.t * 4) > -0.4) {
         drawTextC(ctx, 'PRESS R TO TRY AGAIN', VW / 2, 122, PAL.sunMid, 1, PAL.ink);
       }
+    }
+  },
+
+  drawEndWinText(ctx) {
+    drawTextC(ctx, 'GOOD DOG DAISY!', VW / 2, 14, PAL.paper, 3, PAL.ink);
+    drawTextC(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 42, PAL.sunMid, 1, PAL.ink);
+    drawTextC(ctx, 'SCORE ' + this.score, VW / 2, 56, PAL.paper, 1, PAL.ink);
+    if (Math.sin(this.t * 4) > -0.4) {
+      drawTextC(ctx, 'PRESS R TO PLAY AGAIN', VW / 2, 236, PAL.sunMid, 1, PAL.ink);
+    }
+  },
+
+  // Giant close-up: Daisy's face, tongue out, licking the cone.
+  drawCloseup(ctx, t) {
+    // warm backdrop bands
+    px(ctx, 0, 0, VW, 96, PAL.skyHorizon);
+    px(ctx, 0, 96, VW, 100, PAL.haze);
+    px(ctx, 0, 196, VW, VH - 196, PAL.grass);
+    for (let x = 0; x < VW; x += 2) plot(ctx, x, 195 + (x % 4), PAL.haze);
+    blob(ctx, 430, 40, 16, 16, PAL.sunMid);
+    blob(ctx, 430, 40, 12, 12, PAL.sunCore);
+
+    const lick = (Math.sin(t * 3.2) + 1) / 2; // tongue extension 0..1
+    const cx = 200, cy = 148;
+
+    // floppy ears attached to the head
+    blob(ctx, cx - 34, cy - 8, 12, 17, PAL.furShade);
+    blob(ctx, cx - 33, cy - 12, 10, 15, PAL.fur);
+    blob(ctx, cx + 34, cy - 8, 12, 17, PAL.furShade);
+    blob(ctx, cx + 33, cy - 12, 10, 15, PAL.fur);
+
+    // head with silhouette rim + fluffy top tuft
+    blob(ctx, cx, cy, 38, 34, PAL.furDeep);
+    blob(ctx, cx, cy, 36, 32, PAL.fur);
+    blob(ctx, cx - 8, cy - 30, 10, 6, PAL.fur);
+    blob(ctx, cx + 8, cy - 29, 9, 5, PAL.fur);
+
+    // shiny eyes tracking the cone + blush cheeks
+    px(ctx, cx - 20, cy - 10, 6, 8, PAL.eye);
+    px(ctx, cx + 14, cy - 10, 6, 8, PAL.eye);
+    plot(ctx, cx - 15, cy - 9, '#ffffff');
+    plot(ctx, cx + 19, cy - 9, '#ffffff');
+    px(ctx, cx - 30, cy + 6, 5, 3, PAL.tongue);
+    px(ctx, cx + 24, cy + 6, 5, 3, PAL.tongue);
+
+    // muzzle, nose, open happy mouth
+    blob(ctx, cx + 2, cy + 12, 17, 12, PAL.fur);
+    blob(ctx, cx + 2, cy + 5, 7, 5, PAL.nose);
+    blob(ctx, cx + 4, cy + 20, 11, 7, '#7a3030');
+
+    // thick tongue reaching up and over to the scoop (drawn over the cone)
+    const tipX = cx + 52 + lick * 12;
+    const tipY = cy + 10 - lick * 12;
+
+    // the ice cream cone, held up at her face
+    const ix = cx + 78, iy = cy - 8;
+    blob(ctx, ix, iy, 22, 20, PAL.furDeep); // scoop rim
+    blob(ctx, ix, iy, 21, 19, '#fff3d6');   // vanilla scoop
+    blob(ctx, ix - 10, iy + 15, 5, 6, '#fff3d6'); // melting drips
+    blob(ctx, ix + 9, iy + 16, 5, 7, '#fff3d6');
+    plot(ctx, ix - 8, iy - 5, '#ff7fa8');
+    plot(ctx, ix + 3, iy + 3, '#4fb6ff');
+    plot(ctx, ix + 8, iy - 7, '#ffe14f');
+    plot(ctx, ix - 2, iy + 9, '#ff7fa8');
+    px(ctx, ix - 2, iy - 23, 5, 5, '#e23b3b'); // cherry
+    linePix(ctx, ix, iy - 23, ix + 4, iy - 30, '#4a7a3a');
+    for (let ry = 0; ry < 15; ry++) { // tapered cone with tilt
+      const yy = iy + 19 + ry * 2;
+      const hw = 16 - ry;
+      const xo = Math.round((yy - iy - 19) * 0.3);
+      px(ctx, ix - hw + xo, yy, hw * 2 + 1, 2, '#e0a458');
+    }
+    linePix(ctx, ix - 10, iy + 20, ix + 5, iy + 45, '#c98d43');
+    linePix(ctx, ix + 10, iy + 20, ix - 2, iy + 43, '#c98d43');
+
+    // tongue last so the tip lands on the scoop where it licks
+    for (let i = 0; i <= 7; i++) {
+      const p = i / 7;
+      px(ctx, lerp(cx + 8, tipX, p), lerp(cy + 24, tipY, p) - Math.sin(p * Math.PI) * 4,
+        9 - Math.round(p * 4), 6, '#ff5f84');
+    }
+    if (lick > 0.75) {
+      drawMap(ctx, SPRITES.SPARKLE, ix + 20, iy - 20, { X: PAL.sunMid }, 1);
+      px(ctx, ix - 14, iy + 18, 3, 4, '#ff5f84'); // lick splash
     }
   },
 
@@ -510,7 +603,7 @@ const Game = {
     this.owner.startThrow(268);
     this.owner.t = 0.5; this.owner.released = true;
 
-    this.cars.push(new Car()); this.cars[0].x = 96;
+    this.cars.push(new Car()); this.cars[0].x = 320;
 
     Particles.ring(m.x, m.y);
     Particles.sparkleBurst(258, 150);

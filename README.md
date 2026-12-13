@@ -42,7 +42,7 @@ Volume sliders for music and SFX live on the pause screen (persisted).
 
 - Scare a passer-by with a bark: +10 (jogger +15, mailman +25), combo multiplier up to x4
 - Catch a butterfly mid-air: +15
-- Catch a tossed treat: +20 and a 5-second speed boost
+- Catch a tossed treat: +20, a 5-second speed boost **and a super jump** — high butterflies up top are only catchable while boosted
 - Reach **300 points** in 90 seconds → pets + ice cream ending
 
 ## Layout

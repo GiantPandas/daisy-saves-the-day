@@ -249,11 +249,6 @@ const World = {
     blob(ctx, 390, 227, 3, 3, PAL.hydrant);
     px(ctx, 388, 226, 5, 1, PAL.fur);
 
-    // "GOOD DOG" yard sign
-    px(ctx, 240, 222, 2, 8, PAL.woodDark);
-    px(ctx, 232, 213, 19, 9, PAL.fence);
-    drawText(ctx, 'GOOD DOG', 234, 215, PAL.ink, 1, null);
-
     // corner mailbox
     px(ctx, 424, 232, 3, 8, PAL.woodDark);
     px(ctx, 420, 226, 11, 6, PAL.metalDark);

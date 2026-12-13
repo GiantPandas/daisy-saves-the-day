@@ -9,7 +9,7 @@
 const AudioSys = {
   ctx: null,
   sfxGain: null,
-  musicVol: 0.7,
+  musicVol: 0.15,
   sfxVol: 0.8,
   muted: false,
   started: false,
@@ -19,7 +19,7 @@ const AudioSys = {
     if (this.started) return;
     this.started = true;
     try {
-      this.musicVol = clamp(parseFloat(localStorage.getItem('dd_musicVol') ?? '0.7'), 0, 1);
+      this.musicVol = clamp(parseFloat(localStorage.getItem('dd_musicVol') ?? '0.15'), 0, 1);
       this.sfxVol = clamp(parseFloat(localStorage.getItem('dd_sfxVol') ?? '0.8'), 0, 1);
       this.muted = localStorage.getItem('dd_muted') === '1';
     } catch (e) { /* private mode etc. */ }
@@ -86,10 +86,46 @@ const AudioSys = {
 
   // ---------- game SFX ----------
   woof() {
-    const p = 190 + Math.random() * 60;
-    this.tone(p, 'square', 0.14, 0.28, 0, p * 0.5);
-    this.noise(0.07, 0.18, 0, 900, 'lowpass');
-    this.tone(p * 1.5, 'triangle', 0.1, 0.12, 0.02, p * 0.7);
+    // three bark flavors so repeated barks don't feel robotic
+    const v = Math.random();
+    if (v < 0.34) this._bark(1.25, 0.10, 0.22);   // high yap
+    else if (v < 0.75) this._bark(1.0, 0.14, 0.3); // medium woof
+    else this._bark(0.78, 0.18, 0.32);            // deep chesty woof
+  },
+
+  // Layered bark: pitch-dropping square body through a lowpass (the
+  // chesty thump), a growl sub-oscillator for roughness, and a
+  // bandpassed noise snap for the consonant "p".
+  _bark(pitchMul, dur, vol) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const p = (150 + Math.random() * 60) * pitchMul;
+
+    const o = this.ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(p * 2.6, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, p * 0.55), t + dur * 0.7);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 950; lp.Q.value = 1.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp); lp.connect(g); g.connect(this.sfxGain);
+    o.start(t); o.stop(t + dur + 0.05);
+
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'sawtooth';
+    o2.frequency.setValueAtTime(p * 1.3, t);
+    o2.frequency.exponentialRampToValueAtTime(Math.max(30, p * 0.4), t + dur * 0.7);
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(vol * 0.5, t + 0.008);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9);
+    o2.connect(g2); g2.connect(this.sfxGain);
+    o2.start(t); o2.stop(t + dur + 0.05);
+
+    this.noise(0.05, vol * 0.6, 0, 750 + Math.random() * 300, 'bandpass');
   },
   sparkle() {
     this.tone(880, 'sine', 0.1, 0.16);

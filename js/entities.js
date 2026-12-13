@@ -132,7 +132,8 @@ class Daisy {
     this.coyote -= dt;
 
     if (this.jumpBuf > 0 && (this.onGround || this.coyote > 0)) {
-      this.vy = DAISY_JUMP * (this.boostT > 0 ? 1.1 : 1);
+      // treat boost = super jump: high enough to snag the high flyers
+      this.vy = DAISY_JUMP * (this.boostT > 0 ? 1.55 : 1);
       this.onGround = false; this.coyote = 0; this.jumpBuf = 0;
       Particles.dust(this.x, this.y);
     }
@@ -387,7 +388,7 @@ class Butterfly {
       const away = this.x < daisy.x ? -1 : 1;
       this.x += away * 65 * dt;
       this.y -= 45 * dt;
-      if (this.flushT <= 0) { this.hx = clamp(this.x, 20, 400); this.hy = clamp(this.y, 145, 208); }
+      if (this.flushT <= 0) { this.hx = clamp(this.x, 20, 400); this.hy = clamp(this.y, 92, 214); }
     } else {
       const d = Math.hypot(daisy.x - this.x, (daisy.y - 10) - this.y);
       if (d < 34 && daisy.barkT <= 0) { this.flushT = 0.9; return; }
@@ -556,15 +557,19 @@ class Car {
     if (this.x < -50 || this.x > VW + 50) this.gone = true;
   }
   draw(ctx) {
+    // full-size car: as tall as Daisy and then some
     const y = 264 + Math.round(Math.sin(this.x * 0.1) * 0.5);
-    blob(ctx, this.x, y - 6, 14, 4, this.color);
-    px(ctx, this.x - 7, y - 12, 14, 6, this.color);
-    px(ctx, this.x - 6, y - 11, 5, 4, PAL.skyLow);
-    px(ctx, this.x + 1, y - 11, 5, 4, PAL.skyLow);
-    blob(ctx, this.x - 7, y - 1, 2.6, 2.6, PAL.ink);
-    blob(ctx, this.x + 7, y - 1, 2.6, 2.6, PAL.ink);
-    plot(ctx, this.x - 7, y - 1, PAL.metal);
-    plot(ctx, this.x + 7, y - 1, PAL.metal);
-    px(ctx, this.x + (this.dir === 1 ? 12 : -14), y - 7, 2, 2, PAL.sunMid);
+    blob(ctx, this.x, y - 10, 20, 6, this.color);          // body
+    px(ctx, this.x - 11, y - 19, 22, 9, this.color);       // cabin
+    px(ctx, this.x - 11, y - 19, 22, 1, PAL.trim);         // roof highlight
+    px(ctx, this.x - 9, y - 18, 8, 6, PAL.skyLow);         // windows
+    px(ctx, this.x + 2, y - 18, 8, 6, PAL.skyLow);
+    px(ctx, this.x - 11, y - 10, 22, 1, PAL.asphaltDark);  // body shade line
+    blob(ctx, this.x - 11, y - 2, 4, 4, PAL.ink);          // wheels
+    blob(ctx, this.x + 11, y - 2, 4, 4, PAL.ink);
+    blob(ctx, this.x - 11, y - 2, 2, 2, PAL.metal);        // hubs
+    blob(ctx, this.x + 11, y - 2, 2, 2, PAL.metal);
+    px(ctx, this.x + (this.dir === 1 ? 18 : -20), y - 9, 3, 3, PAL.sunMid);   // headlight
+    px(ctx, this.x + (this.dir === 1 ? -20 : 18), y - 9, 2, 3, PAL.hydrant);  // tail light
   }
 }
