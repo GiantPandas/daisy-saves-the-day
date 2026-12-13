@@ -58,6 +58,7 @@ Volume sliders for music and SFX live on the pause screen (persisted).
 
 - Scare a passer-by with a bark: +10 (jogger +15), combo multiplier up to x4
 - **Never bark at the mail carrier**: −30 and the owner storms out yelling "No Daisy! Not the mailman!"
+- Bark at a passing **police officer**: they stop, face her and salute — **+40** jackpot (combo multiplier applies)
 - Catch a butterfly mid-air: +15 (low ones with a normal jump, high ones only on the treat super-jump)
 - Catch a tossed treat on the ground: +20, a 5-second speed boost **and a super jump** — high butterflies up top are only catchable while boosted
 - **Snag a treat in mid-air before it lands: +35** with confetti and a fanfare — treats curve toward Daisy's nose, so jump to intercept!

@@ -290,19 +290,23 @@ const PED_HAIRS = ['#2e2433', '#5a3b1e', '#8a6a3b', '#c9c2b8', '#1d1a24'];
 class Pedestrian {
   constructor(forcedType) {
     const roll = Math.random();
-    this.type = forcedType || (roll < 0.15 ? 'mail' : roll < 0.35 ? 'jogger' : 'citizen');
+    this.type = forcedType || (roll < 0.07 ? 'cop' : roll < 0.20 ? 'mail'
+      : roll < 0.38 ? 'jogger' : 'citizen');
     this.dir = Math.random() < 0.5 ? 1 : -1;
     this.x = this.dir === 1 ? -24 : VW + 24;
     this.speed = this.type === 'jogger' ? 46 + Math.random() * 10
+      : this.type === 'cop' ? 30 + Math.random() * 8
       : this.type === 'mail' ? 24 + Math.random() * 6
       : 20 + Math.random() * 12;
-    this.pts = this.type === 'mail' ? 25 : this.type === 'jogger' ? 15 : 10;
+    this.pts = this.type === 'cop' ? 40 : this.type === 'mail' ? 25
+      : this.type === 'jogger' ? 15 : 10;
     const winter = World.theme === 'snowy';
     const shirts = winter ? PED_WINTER_COATS : PED_SHIRTS;
     this.shirt = shirts[Math.floor(Math.random() * shirts.length)];
-    this.hatColor = winter && this.type !== 'mail' && Math.random() < 0.75
+    this.hatColor = winter && this.type !== 'mail' && this.type !== 'cop' && Math.random() < 0.75
       ? PED_HATS[Math.floor(Math.random() * PED_HATS.length)] : null;
     this.pants = PED_PANTS[Math.floor(Math.random() * PED_PANTS.length)];
+    if (this.type === 'cop') { this.shirt = '#2b3a67'; this.pants = '#232c47'; } // uniform beats fashion
     this.skin = PED_SKINS[Math.floor(Math.random() * PED_SKINS.length)];
     this.hair = PED_HAIRS[Math.floor(Math.random() * PED_HAIRS.length)];
     this.state = 'walk';
@@ -325,6 +329,9 @@ class Pedestrian {
     } else if (this.state === 'sniff') {
       this.sniffT -= dt;
       if (this.sniffT <= 0) this.state = 'walk';
+    } else if (this.state === 'salute') {
+      this.saluteT -= dt;
+      if (this.saluteT <= 0) this.state = 'walk';
     } else { // flee
       this.x += this.dir * this.speed * 1.7 * dt;
     }
@@ -338,6 +345,15 @@ class Pedestrian {
     return true;
   }
 
+  // Cops don't run — they stop, face the good dog and salute.
+  salute(towardDir) {
+    if (this.state === 'flee' || this.state === 'salute') return false;
+    this.state = 'salute';
+    this.saluteT = 1.6;
+    if (towardDir) this.dir = towardDir;
+    return true;
+  }
+
   drawShadow(ctx) { blob(ctx, this.x, LAYOUT.walkY + 1, 5, 1.5, World.theme === 'snowy' ? PAL.snowDeep : PAL.concreteShade); }
 
   draw(ctx) {
@@ -347,16 +363,19 @@ class Pedestrian {
     ctx.scale(this.dir * PED_SCALE, PED_SCALE);
     const flee = this.state === 'flee';
     const sniff = this.state === 'sniff';
+    const salute = this.state === 'salute';
+    const still = sniff || salute;
     const sway = Math.round(Math.sin(this.phase) * 2);
 
     // legs
-    px(ctx, -3 + (sniff ? 0 : sway), -6, 2, 6, this.pants);
-    px(ctx, 1 - (sniff ? 0 : sway), -6, 2, 6, this.pants);
+    px(ctx, -3 + (still ? 0 : sway), -6, 2, 6, this.pants);
+    px(ctx, 1 - (still ? 0 : sway), -6, 2, 6, this.pants);
     px(ctx, -3, -1, 2, 1, PAL.ink);
     px(ctx, 1, -1, 2, 1, PAL.ink);
 
     const lean = this.type === 'jogger' ? 1 : 0;
     const torsoY = sniff ? -11 : -13;
+    const headY = sniff ? -16 : -19; // hoisted: the salute arm reaches up here too
     // torso + arms
     px(ctx, -4 + lean, torsoY, 8, 7, this.shirt);
     if (flee) {
@@ -364,6 +383,9 @@ class Pedestrian {
       px(ctx, 4, torsoY - 3, 2, 5, this.shirt);
       plot(ctx, -6, torsoY - 4, this.skin);
       plot(ctx, 5, torsoY - 4, this.skin);
+    } else if (salute) {
+      linePix(ctx, 4, torsoY + 1, 3, headY - 2, this.shirt); // crisp salute to the cap
+      plot(ctx, 3, headY - 3, this.skin);
     } else {
       px(ctx, -5 + lean, torsoY + 1 - sway / 2, 2, 5, this.shirt);
       px(ctx, 3 + lean, torsoY + 1 + sway / 2, 2, 5, this.shirt);
@@ -372,14 +394,22 @@ class Pedestrian {
       px(ctx, -6, torsoY + 3, 3, 4, '#8a5a3b');
       linePix(ctx, -4, torsoY, 2, torsoY + 3, '#6e4429');
     }
+    if (this.type === 'cop') {
+      px(ctx, -4 + lean, torsoY + 6, 8, 1, '#141d36'); // utility belt
+      plot(ctx, -2 + lean, torsoY + 1, PAL.sunMid);    // gold chest badge
+    }
 
     // head
-    const headY = sniff ? -16 : -19;
     px(ctx, -3 + lean + (sniff ? 1 : 0), headY, 6, 6, this.skin);
     px(ctx, -3 + lean, headY - 1, 6, 2, this.hair);
     if (this.type === 'mail') {
       px(ctx, -4, headY - 2, 7, 2, '#3f6fb5');
       px(ctx, 2, headY - 1, 3, 1, '#3f6fb5');
+    }
+    if (this.type === 'cop') {
+      px(ctx, -4 + lean, headY - 2, 8, 2, '#1d2a4d'); // police cap
+      px(ctx, 3 + lean, headY - 1, 2, 1, '#141d36');  // front brim
+      plot(ctx, -1 + lean, headY - 1, PAL.sunMid);    // cap badge
     }
     if (this.type === 'jogger' && !this.hatColor) px(ctx, -3, headY, 6, 1, '#ffffff');
     if (this.hatColor) {

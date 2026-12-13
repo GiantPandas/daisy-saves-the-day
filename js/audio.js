@@ -164,6 +164,12 @@ const AudioSys = {
     seq.forEach((f, i) => this.tone(f, 'square', 0.09, 0.13, i * 0.05));
     this.tone(2093, 'sine', 0.18, 0.1, seq.length * 0.05);
   },
+  salute() {
+    // crisp three-note "thank you, good dog" for the cop jackpot
+    this.tone(880, 'square', 0.09, 0.12);
+    this.tone(1175, 'square', 0.12, 0.12, 0.08);
+    this.tone(1568, 'triangle', 0.16, 0.1, 0.16);
+  },
   scare() {
     this.tone(520, 'square', 0.16, 0.16, 0, 180);
     this.tone(760, 'triangle', 0.1, 0.1, 0.05, 300);

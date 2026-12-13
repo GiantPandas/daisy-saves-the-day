@@ -291,23 +291,36 @@ const Game = {
     for (const p of this.peds) {
       if (p.state === 'flee') continue;
       const d = Math.hypot(p.x - m.x, (LAYOUT.walkY - 10) - m.y);
-      if (d < 82 && p.scare()) {
-        if (p.type === 'mail') {
-          // never bark at the mail carrier: meter hit + owner scolding
-          this.score = Math.max(0, this.score - 30);
-          this.combo = 0; this.comboT = 0;
-          Popups.add(p.x, LAYOUT.walkY - 26, '-30', PAL.hydrant);
-          AudioSys.scare();
-          this.owner.yell();
-        } else {
-          this.combo++;
-          this.comboT = 5;
-          const mult = Math.min(this.combo, 4);
-          const pts = p.pts * mult;
-          this.score += pts;
-          Popups.add(p.x, LAYOUT.walkY - 26, '+' + pts, PAL.sunMid);
-          AudioSys.scare();
-        }
+      if (d >= 82) continue;
+      if (p.type === 'mail') {
+        // never bark at the mail carrier: meter hit + owner scolding
+        if (!p.scare()) continue;
+        this.score = Math.max(0, this.score - 30);
+        this.combo = 0; this.comboT = 0;
+        Popups.add(p.x, LAYOUT.walkY - 26, '-30', PAL.hydrant);
+        AudioSys.scare();
+        this.owner.yell();
+      } else if (p.type === 'cop') {
+        // cops salute a good dog: jackpot bonus, no fleeing
+        if (!p.salute(m.x < p.x ? -1 : 1)) continue;
+        this.combo++;
+        this.comboT = 5;
+        const mult = Math.min(this.combo, 4);
+        const pts = p.pts * mult;
+        this.score += pts;
+        Popups.add(p.x, LAYOUT.walkY - 30, '+' + pts + ' NICE DOG!', PAL.sunMid);
+        Particles.sparkleBurst(p.x, LAYOUT.walkY - 22);
+        AudioSys.salute();
+        this.rumble(60, 0.25);
+      } else {
+        if (!p.scare()) continue;
+        this.combo++;
+        this.comboT = 5;
+        const mult = Math.min(this.combo, 4);
+        const pts = p.pts * mult;
+        this.score += pts;
+        Popups.add(p.x, LAYOUT.walkY - 26, '+' + pts, PAL.sunMid);
+        AudioSys.scare();
       }
     }
   },
@@ -716,6 +729,7 @@ const Game = {
     const p1 = new Pedestrian('citizen'); p1.x = 306; p1.dir = -1; this.peds.push(p1);
     const p2 = new Pedestrian('mail'); p2.x = 118; p2.scare(); p2.dir = -1; this.peds.push(p2);
     const jog = new Pedestrian('jogger'); jog.x = 372; jog.dir = -1; this.peds.push(jog);
+    const cop = new Pedestrian('cop'); cop.x = 252; cop.dir = -1; cop.salute(-1); this.peds.push(cop);
 
     this.butterflies = [];
     this.butterflies.push(new Butterfly(60, 185));
@@ -732,7 +746,9 @@ const Game = {
     Particles.ring(m.x, m.y);
     Particles.sparkleBurst(258, 150);
     Popups.add(118, LAYOUT.walkY - 26, '-30', PAL.hydrant); // barking at the mailman hurts
+    Popups.add(252, LAYOUT.walkY - 30, '+40 NICE DOG!', PAL.sunMid); // the cop salutes back
     Popups.add(258, 142, '+15', PAL.sunMid);
+    Particles.sparkleBurst(252, LAYOUT.walkY - 22);
     for (let i = 0; i < 20; i++) { Particles.update(1 / 60); }
     this.daisy.barkT = 0.25;
     this.t = 3.1;
