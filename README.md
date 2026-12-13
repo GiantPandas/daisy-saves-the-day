@@ -1,5 +1,9 @@
 # Daisy Saves the Day
 
+![Daisy's corner lot](docs/dev-screenshots/shot_scene.png)
+
+**Play online:** https://giantpandas.github.io/daisy-saves-the-day/
+
 An 8-bit pixel-art dog game. Daisy — cream fluff, plume tail, red knit sweater —
 guards her corner-lot yard on a sunny day. Bark at passers-by, snap butterflies
 out of the air, and catch the treats your owner tosses from the porch for speed
