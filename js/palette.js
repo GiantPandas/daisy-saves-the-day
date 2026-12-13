@@ -95,9 +95,15 @@ const PAL = {
   eye: '#241a14',
   tongue: '#f28ba0',
 
-  // --- butterflies ---
+  // --- butterflies (frost wisps in the snowy level) ---
   butterflyDark: '#3a2c22',
   butterflyColors: ['#ff9d2e', '#4fb6ff', '#ffe14f', '#ff7fa8', '#b78bff'],
+  frostColors: ['#bfe4fa', '#8fd0ff', '#e6f4ff', '#6fb9ef', '#c9b8ff'],
+
+  // --- snow ---
+  snow: '#f2f7ff',
+  snowShade: '#d7e4f2',
+  snowDeep: '#b9cce4',
 
   // --- misc ---
   treat: '#e8b264',
@@ -105,6 +111,18 @@ const PAL = {
   heart: '#e8506e',
   ink: '#2e2433',
   paper: '#fff6e6',
+};
+
+// Winter (snowy level) scene-color overrides; any key not listed falls
+// back to the sunny palette entry. World.C() does the lookup.
+const WINTER_MAP = {
+  skyTop: '#4787cd', skyMid: '#86c0ec', skyLow: '#c4e2f8', skyHorizon: '#eaf4fb',
+  sunCore: '#fff9e2', sunMid: '#ffedb0', sunRay: '#ffe08a',
+  haze: '#e8f2fa',
+  treeLine: '#3c6e4c', treeLineDark: '#2d5639', // evergreens
+  grass: '#eef4fc', grassDark: '#cfddef', grassLite: '#ffffff',
+  concrete: '#dde7f0', concreteShade: '#bdcbdc', crack: '#a8b8cc', curb: '#ccd9e6',
+  water: '#bcdcf0', // frozen bowl
 };
 
 // ---------- tiny drawing helpers (all integer-snapped) ----------

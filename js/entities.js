@@ -174,7 +174,7 @@ class Daisy {
   drawShadow(ctx) {
     const air = this.baseY - this.y;
     const rx = clamp(7 - air / 10, 3, 7);
-    blob(ctx, this.x, this.baseY + 2, rx, 2, PAL.grassDark);
+    blob(ctx, this.x, this.baseY + 2, rx, 2, World.theme === 'snowy' ? PAL.snowDeep : PAL.grassDark);
   }
 
   draw(ctx) {
@@ -281,6 +281,8 @@ class Daisy {
 
 // ---------------- pedestrians ----------------
 const PED_SHIRTS = ['#ff7a59', '#2fb5a5', '#9b6bd9', '#4f8fdc', '#e8b23a', '#e85d75'];
+const PED_WINTER_COATS = ['#a63d40', '#33518a', '#2f6b4f', '#5a4a7a', '#8a5a2f', '#46536b'];
+const PED_HATS = ['#d84343', '#2fb5a5', '#e8b23a', '#9b6bd9', '#f2f2f2'];
 const PED_PANTS = ['#4a5568', '#7a5a3b', '#3f4a5a', '#5a6472'];
 const PED_SKINS = ['#f2c9a0', '#d9a066', '#a86e42', '#8a5a3b', '#6e4a2f'];
 const PED_HAIRS = ['#2e2433', '#5a3b1e', '#8a6a3b', '#c9c2b8', '#1d1a24'];
@@ -295,7 +297,11 @@ class Pedestrian {
       : this.type === 'mail' ? 24 + Math.random() * 6
       : 20 + Math.random() * 12;
     this.pts = this.type === 'mail' ? 25 : this.type === 'jogger' ? 15 : 10;
-    this.shirt = PED_SHIRTS[Math.floor(Math.random() * PED_SHIRTS.length)];
+    const winter = World.theme === 'snowy';
+    const shirts = winter ? PED_WINTER_COATS : PED_SHIRTS;
+    this.shirt = shirts[Math.floor(Math.random() * shirts.length)];
+    this.hatColor = winter && this.type !== 'mail' && Math.random() < 0.75
+      ? PED_HATS[Math.floor(Math.random() * PED_HATS.length)] : null;
     this.pants = PED_PANTS[Math.floor(Math.random() * PED_PANTS.length)];
     this.skin = PED_SKINS[Math.floor(Math.random() * PED_SKINS.length)];
     this.hair = PED_HAIRS[Math.floor(Math.random() * PED_HAIRS.length)];
@@ -332,7 +338,7 @@ class Pedestrian {
     return true;
   }
 
-  drawShadow(ctx) { blob(ctx, this.x, LAYOUT.walkY + 1, 5, 1.5, PAL.concreteShade); }
+  drawShadow(ctx) { blob(ctx, this.x, LAYOUT.walkY + 1, 5, 1.5, World.theme === 'snowy' ? PAL.snowDeep : PAL.concreteShade); }
 
   draw(ctx) {
     this.drawShadow(ctx);
@@ -375,7 +381,11 @@ class Pedestrian {
       px(ctx, -4, headY - 2, 7, 2, '#3f6fb5');
       px(ctx, 2, headY - 1, 3, 1, '#3f6fb5');
     }
-    if (this.type === 'jogger') px(ctx, -3, headY, 6, 1, '#ffffff');
+    if (this.type === 'jogger' && !this.hatColor) px(ctx, -3, headY, 6, 1, '#ffffff');
+    if (this.hatColor) {
+      px(ctx, -3 + lean, headY - 2, 6, 3, this.hatColor); // winter beanie
+      plot(ctx, lean, headY - 3, '#ffffff');              // pom-pom
+    }
     plot(ctx, 2 + lean, headY + 2, PAL.ink); // eye
 
     if (flee) {
@@ -390,7 +400,8 @@ class Butterfly {
   constructor(x, y) {
     this.hx = x; this.hy = y;
     this.seed = Math.random() * 10;
-    this.color = PAL.butterflyColors[Math.floor(Math.random() * PAL.butterflyColors.length)];
+    const cols = World.theme === 'snowy' ? PAL.frostColors : PAL.butterflyColors;
+    this.color = cols[Math.floor(Math.random() * cols.length)];
     this.flushT = 0;
     this.x = x; this.y = y;
     this.gone = false;
@@ -418,19 +429,20 @@ class Butterfly {
     const flap = Math.abs(Math.sin(t * 9 + this.seed));
     const ry = 1.4 + flap * 2.6;
     const x = Math.round(this.x), y = Math.round(this.y);
+    const outline = World.theme === 'snowy' ? '#31506e' : PAL.butterflyDark;
     // two pairs of wings flapping above a little body
     const wy = y - 2 - flap * 1.2;
-    blob(ctx, x - 2, wy, 2.8, ry + 0.7, PAL.butterflyDark);
-    blob(ctx, x + 2, wy, 2.8, ry + 0.7, PAL.butterflyDark);
+    blob(ctx, x - 2, wy, 2.8, ry + 0.7, outline);
+    blob(ctx, x + 2, wy, 2.8, ry + 0.7, outline);
     blob(ctx, x - 2, wy, 2.1, ry, this.color);
     blob(ctx, x + 2, wy, 2.1, ry, this.color);
-    blob(ctx, x - 2, y + 1, 2, ry * 0.5 + 0.6, PAL.butterflyDark);
-    blob(ctx, x + 2, y + 1, 2, ry * 0.5 + 0.6, PAL.butterflyDark);
+    blob(ctx, x - 2, y + 1, 2, ry * 0.5 + 0.6, outline);
+    blob(ctx, x + 2, y + 1, 2, ry * 0.5 + 0.6, outline);
     blob(ctx, x - 2, y + 1, 1.4, ry * 0.5, this.color);
     blob(ctx, x + 2, y + 1, 1.4, ry * 0.5, this.color);
-    px(ctx, x, y - 2, 1, 3, PAL.butterflyDark);
-    plot(ctx, x - 1, y - 4, PAL.butterflyDark);
-    plot(ctx, x + 1, y - 4, PAL.butterflyDark);
+    px(ctx, x, y - 2, 1, 3, outline);
+    plot(ctx, x - 1, y - 4, outline);
+    plot(ctx, x + 1, y - 4, outline);
   }
 }
 
@@ -550,17 +562,22 @@ class Owner {
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(this.y));
     ctx.scale(this.facing * PED_SCALE, PED_SCALE);
+    const coat = World.theme === 'snowy' ? '#b0563c' : '#f0a24a'; // winter jacket
     px(ctx, -3, -6, 2, 6, '#7a5a3b');
     px(ctx, 1, -6, 2, 6, '#7a5a3b');
-    px(ctx, -4, -13, 8, 7, '#f0a24a');
+    px(ctx, -4, -13, 8, 7, coat);
     px(ctx, -3, -19, 6, 6, '#f2c9a0');
     px(ctx, -3, -20, 6, 2, '#5a3b1e');
     blob(ctx, -4, -21, 1.8, 1.8, '#5a3b1e'); // bun
     plot(ctx, 2, -17, PAL.ink);
+    if (World.theme === 'snowy') {
+      px(ctx, -4, -14, 8, 2, '#d84343'); // scarf pulled up against the cold
+      px(ctx, 2, -12, 2, 4, '#c23232');
+    }
     if (this.state === 'throw') {
       const h = this.handPos();
       const sx = 4, sy = -12;
-      linePix(ctx, sx, sy, h.x - this.x, h.y - this.y, '#f0a24a');
+      linePix(ctx, sx, sy, h.x - this.x, h.y - this.y, coat);
       plot(ctx, h.x - this.x, h.y - this.y, '#f2c9a0');
       plot(ctx, h.x - this.x + 1, h.y - this.y, '#f2c9a0');
       if (!this.released) {
@@ -569,15 +586,15 @@ class Owner {
     } else if (this.state === 'pet') {
       const bob = Math.sin(this.phase * 5) * 1.5;
       // arm reaches toward Daisy (local +x is his front, mirrored by facing)
-      linePix(ctx, 4, -12, 10, -16 + bob, '#f0a24a');
+      linePix(ctx, 4, -12, 10, -16 + bob, coat);
       px(ctx, 9, -17 + bob, 3, 2, '#f2c9a0');
     } else if (this.state === 'yell') {
       // one arm jabbing toward the offender
-      linePix(ctx, 4, -13, 11, -19, '#f0a24a');
+      linePix(ctx, 4, -13, 11, -19, coat);
       px(ctx, 10, -20, 3, 2, '#f2c9a0');
     } else {
-      px(ctx, -5, -12, 2, 5, '#f0a24a');
-      px(ctx, 3, -12, 2, 5, '#f0a24a');
+      px(ctx, -5, -12, 2, 5, coat);
+      px(ctx, 3, -12, 2, 5, coat);
     }
     ctx.restore();
 
@@ -643,6 +660,7 @@ class Car {
     blob(ctx, this.x, cy - 8, 42, 8, m.body);
     px(ctx, this.x - 20, cy - 32, 40, 20, m.body);
     px(ctx, this.x - 20, cy - 32, 40, 2, m.lite);   // roof highlight
+    if (World.theme === 'snowy') px(ctx, this.x - 19, cy - 34, 38, 2, PAL.snow);
     blob(ctx, this.x - 26, cy - 8, 9, 6, m.body);   // fender bulges
     blob(ctx, this.x + 26, cy - 8, 9, 6, m.body);
 

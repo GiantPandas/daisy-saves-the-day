@@ -5,13 +5,27 @@
 **Play online:** https://giantpandas.github.io/daisy-saves-the-day/
 
 An 8-bit pixel-art dog game. Daisy — cream fluff, plume tail, red knit sweater —
-guards her corner-lot yard on a sunny day. Bark at passers-by, snap butterflies
-out of the air, and catch the treats your owner tosses from the porch for speed
-boosts. Fill the Good Dog Meter before time runs out to earn pets… and an ice
-cream cone.
+guards her corner-lot yard in full sun, or in a snowed-in second level of your
+choosing. Bark at passers-by, snap butterflies out of the air, and catch the
+treats your owner tosses from the porch for speed boosts. Fill the Good Dog
+Meter before time runs out to earn pets… and an ice cream cone.
 
 Everything is drawn procedurally in canvas at a chunky 480x270 internal
 resolution (no image assets), upscaled with pixelated filtering.
+
+## Levels
+
+Pick your weather on the title screen: click a level card, press `1` / `2`, or
+toggle with ←/→ (A/D or stick) and confirm with any key. Your last choice is
+remembered between visits. Both levels share the same rules and scoring:
+
+- **Sunny Day** — the classic corner lot: tulips, daisies, a working sprinkler.
+- **Snowy Day** — falling snow, snow-loaded roof with icicles, snow-capped
+  evergreens, a wind-drifted lawn with a snowman on duty, a frozen water bowl,
+  a shoveled walkway and plowed curbs. Butterflies become icy **frost wisps**,
+  and the neighbors bundle up in winter coats and beanies.
+
+Press `T` on either end screen to jump back to level select.
 
 ## Run it
 
@@ -34,6 +48,8 @@ playlist fetch will be blocked by the browser.)
 | Bark          | J, K, X, Z or click           | X / B / Y            |
 | Pause         | P or Esc                      | Start                |
 | Restart       | R                             | —                    |
+| Pick level (title) | Click a card, `1`/`2`, or ←/→ + any key | Stick ←/→ toggle, A confirm |
+| Back to level select (after round) | T  | —                    |
 | Mute          | M                             | —                    |
 
 Volume sliders for music and SFX live on the pause screen (persisted).

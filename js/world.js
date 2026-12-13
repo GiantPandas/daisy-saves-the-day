@@ -8,11 +8,19 @@
 
 const World = {
   bg: null,
+  theme: 'sunny', // sunny | snowy — the second level
   clouds: [
     { x0: 40, y: 34, s: 1.0, spd: 3.2 },
     { x0: 210, y: 58, s: 0.7, spd: 2.1 },
     { x0: 350, y: 22, s: 1.2, spd: 4.0 },
   ],
+
+  snowy() { return this.theme === 'snowy'; },
+
+  // Scene color lookup: winter overrides fall back to the sunny palette.
+  C(key) {
+    return (this.snowy() && WINTER_MAP[key]) || PAL[key];
+  },
 
   init() {
     this.bg = document.createElement('canvas');
@@ -32,37 +40,43 @@ const World = {
 
   // ---------- distant land behind everything ----------
   _distant(ctx, rnd) {
-    px(ctx, 0, LAYOUT.horizonY - 6, VW, 6, PAL.haze);
+    px(ctx, 0, LAYOUT.horizonY - 6, VW, 6, this.C('haze'));
     // the far field receding from the horizon down to our lawn line
-    px(ctx, 0, LAYOUT.horizonY, VW, LAYOUT.lawnTopY - LAYOUT.horizonY, PAL.grass);
-    px(ctx, 0, LAYOUT.horizonY, VW, 9, PAL.treeLine);
+    px(ctx, 0, LAYOUT.horizonY, VW, LAYOUT.lawnTopY - LAYOUT.horizonY, this.C('grass'));
+    px(ctx, 0, LAYOUT.horizonY, VW, 9, this.C('treeLine'));
     for (let x = 0; x < VW; x += 2) {
-      plot(ctx, x, LAYOUT.horizonY + 9 + (x % 4), PAL.treeLine);
-      plot(ctx, x + 1, LAYOUT.horizonY + 10 + ((x + 2) % 4), PAL.grass);
+      plot(ctx, x, LAYOUT.horizonY + 9 + (x % 4), this.C('treeLine'));
+      plot(ctx, x + 1, LAYOUT.horizonY + 10 + ((x + 2) % 4), this.C('grass'));
     }
     // distant bushes for depth
     for (let i = 0; i < 26; i++) {
       const x = rnd() * VW;
       const y = 148 + rnd() * 34;
-      blob(ctx, x, y, 3 + rnd() * 4, 2 + rnd() * 2, rnd() < 0.5 ? PAL.treeLine : PAL.treeLineDark);
+      blob(ctx, x, y, 3 + rnd() * 4, 2 + rnd() * 2, rnd() < 0.5 ? this.C('treeLine') : this.C('treeLineDark'));
+      if (this.snowy()) plot(ctx, x, y - 2, PAL.snow); // snow dusting
     }
     for (let i = 0; i < 60; i++) {
-      plot(ctx, rnd() * VW, 146 + rnd() * 48, PAL.grassDark);
+      plot(ctx, rnd() * VW, 146 + rnd() * 48, this.C('grassDark'));
     }
-    // tree line blobs
+    // tree line blobs — evergreens in winter, with snow caps on top
     for (let x = -6; x < VW + 6; x += 7) {
       const h = 6 + rnd() * 8;
-      blob(ctx, x, LAYOUT.horizonY - 4 - h / 2, 5, h / 2 + 2, PAL.treeLineDark);
+      blob(ctx, x, LAYOUT.horizonY - 4 - h / 2, 5, h / 2 + 2, this.C('treeLineDark'));
+      if (this.snowy()) {
+        plot(ctx, x - 1, LAYOUT.horizonY - 6 - h, PAL.snow);
+        plot(ctx, x + 1, LAYOUT.horizonY - 5 - h, PAL.snow);
+      }
     }
     for (let x = -2; x < VW + 4; x += 11) {
       const h = 4 + rnd() * 6;
-      blob(ctx, x, LAYOUT.horizonY - 5 - h / 2, 4, h / 2 + 1, PAL.treeLine);
+      blob(ctx, x, LAYOUT.horizonY - 5 - h / 2, 4, h / 2 + 1, this.C('treeLine'));
+      if (this.snowy()) plot(ctx, x, LAYOUT.horizonY - 7 - h, PAL.snow);
     }
     // neighbor house peeking on the far left
     px(ctx, 0, 156, 40, LAYOUT.houseBaseY - 156, PAL.neighborWall);
     for (let y = 140; y < 158; y++) {
       const hw = Math.round((y - 140) * 1.4);
-      px(ctx, 20 - hw, y, hw * 2 + 1, 1, PAL.neighborRoof);
+      px(ctx, 20 - hw, y, hw * 2 + 1, 1, this.snowy() ? PAL.snow : PAL.neighborRoof);
     }
     px(ctx, 6, 164, 8, 8, PAL.windowGlow);
     px(ctx, 5, 163, 10, 1, PAL.trim);
@@ -76,11 +90,15 @@ const World = {
       const x1 = lerp(464, 478, t);
       // sidewalks hugging the road
       const sw = Math.round(7 * (0.35 + t));
-      px(ctx, x0 - sw, y, sw, 1, PAL.concrete);
-      px(ctx, x0 - sw, y, 1, 1, PAL.curb);
-      px(ctx, x1, y, Math.round(sw * 0.8), 1, PAL.concrete);
+      px(ctx, x0 - sw, y, sw, 1, this.C('concrete'));
+      px(ctx, x0 - sw, y, 1, 1, this.C('curb'));
+      px(ctx, x1, y, Math.round(sw * 0.8), 1, this.C('concrete'));
       // asphalt
       px(ctx, x0, y, Math.round(x1 - x0), 1, PAL.asphalt);
+      if (this.snowy()) { // plow drifts hugging the road edges
+        px(ctx, x0, y, 2, 1, PAL.snowShade);
+        px(ctx, x1 - 2, y, 2, 1, PAL.snowShade);
+      }
       // center dashes
       if (Math.floor(y / 6) % 2 === 0) {
         const w = Math.max(1, Math.round(1 + t * 2));
@@ -103,66 +121,80 @@ const World = {
     blob(ctx, 210, 263, 5, 3, PAL.metalDark);
     blob(ctx, 210, 263, 3, 2, PAL.metal);
 
-    px(ctx, 0, 232, VW, 14, PAL.concrete);
-    px(ctx, 0, 232, VW, 2, PAL.curb);
-    for (let x = 12; x < VW; x += 26) px(ctx, x, 234, 1, 12, PAL.crack);
-    linePix(ctx, 60, 236, 74, 244, PAL.crack);
-    linePix(ctx, 350, 235, 338, 245, PAL.crack);
-    // weeds in the slab joints
+    px(ctx, 0, 232, VW, 14, this.C('concrete'));
+    px(ctx, 0, 232, VW, 2, this.C('curb'));
+    for (let x = 12; x < VW; x += 26) px(ctx, x, 234, 1, 12, this.C('crack'));
+    linePix(ctx, 60, 236, 74, 244, this.C('crack'));
+    linePix(ctx, 350, 235, 338, 245, this.C('crack'));
+    // weeds in the slab joints (snow creep in winter)
     for (let i = 0; i < 14; i++) {
       const x = Math.floor(rnd() * VW);
-      plot(ctx, x, 233, PAL.grassDark);
-      plot(ctx, x + 1, 232, PAL.grass);
+      plot(ctx, x, 233, this.C('grassDark'));
+      plot(ctx, x + 1, 232, this.C('grass'));
+    }
+    if (this.snowy()) { // plowed bank along the curb edge
+      for (let x = 0; x < VW; x += 4) px(ctx, x, 244 + (x % 3 === 0 ? 0 : 1), 4, 2, PAL.snow);
     }
   },
 
   // ---------- the lovely lawn ----------
   _lawn(ctx, rnd) {
     // the lot ends where the crossing sidewalk begins
-    px(ctx, 0, LAYOUT.lawnTopY, 416, 232 - LAYOUT.lawnTopY, PAL.grass);
-    // mowing texture: seeded tufts and dry patches
+    px(ctx, 0, LAYOUT.lawnTopY, 416, 232 - LAYOUT.lawnTopY, this.C('grass'));
+    // mowing texture: seeded tufts and dry patches (snow sparkle in winter)
     for (let i = 0; i < 420; i++) {
       const x = Math.floor(rnd() * 410);
       const y = 200 + Math.floor(rnd() * 31);
-      const c = rnd() < 0.5 ? PAL.grassDark : PAL.grassLite;
+      const c = rnd() < 0.5 ? this.C('grassDark') : this.C('grassLite');
       if (rnd() < 0.7) plot(ctx, x, y, c);
       else px(ctx, x, y, 2, 1, c);
     }
     for (let i = 0; i < 5; i++) {
-      blob(ctx, rnd() * 400, 206 + rnd() * 22, 4, 2, PAL.grassLite);
+      blob(ctx, rnd() * 400, 206 + rnd() * 22, 4, 2, this.C('grassLite'));
     }
     // walkway from the porch to the sidewalk
-    px(ctx, 116, LAYOUT.lawnTopY, 18, 232 - LAYOUT.lawnTopY, PAL.concrete);
-    for (let y = 204; y < 232; y += 7) px(ctx, 116, y, 18, 1, PAL.crack);
-    px(ctx, 116, LAYOUT.lawnTopY, 1, 34, PAL.concreteShade);
-    px(ctx, 133, LAYOUT.lawnTopY, 1, 34, PAL.concreteShade);
+    px(ctx, 116, LAYOUT.lawnTopY, 18, 232 - LAYOUT.lawnTopY, this.C('concrete'));
+    for (let y = 204; y < 232; y += 7) px(ctx, 116, y, 18, 1, this.C('crack'));
+    px(ctx, 116, LAYOUT.lawnTopY, 1, 34, this.C('concreteShade'));
+    px(ctx, 133, LAYOUT.lawnTopY, 1, 34, this.C('concreteShade'));
+    if (this.snowy()) { // shoveled clean, snow piled in ridges at the edges
+      px(ctx, 113, LAYOUT.lawnTopY, 3, 34, PAL.snow);
+      px(ctx, 134, LAYOUT.lawnTopY, 3, 34, PAL.snow);
+    }
   },
 
   // ---------- the house ----------
   _house(ctx) {
     const bx = 52, bw = 150, topY = 132, baseY = LAYOUT.houseBaseY;
-    // roof mass (iconic triangle) with shingle rows
+    const snowy = this.snowy();
+    // roof mass (iconic triangle) — shingles in summer, snow load in winter
     const peakX = bx + bw / 2, peakY = 104;
     for (let y = peakY; y < topY; y++) {
       const hw = Math.round(((y - peakY) / (topY - peakY)) * (bw / 2 + 6));
-      px(ctx, peakX - hw, y, hw * 2 + 1, 1, PAL.roof);
+      px(ctx, peakX - hw, y, hw * 2 + 1, 1, snowy ? PAL.snow : PAL.roof);
     }
     for (let y = peakY + 3; y < topY; y += 4) {
       const hw = Math.round(((y - peakY) / (topY - peakY)) * (bw / 2 + 6));
-      px(ctx, peakX - hw, y, hw * 2 + 1, 1, PAL.roofDark);
+      px(ctx, peakX - hw, y, hw * 2 + 1, 1, snowy ? PAL.snowShade : PAL.roofDark);
     }
-    // ridge + bargeboard highlights
-    px(ctx, peakX - 10, peakY, 20, 2, PAL.roofLite);
-    linePix(ctx, peakX, peakY, peakX - bw / 2 - 6, topY, PAL.roofLite);
-    linePix(ctx, peakX, peakY, peakX + bw / 2 + 6, topY, PAL.roofLite);
-    // eaves fascia
+    // ridge + bargeboard highlights (snow edges in winter)
+    px(ctx, peakX - 10, peakY, 20, 2, snowy ? '#ffffff' : PAL.roofLite);
+    linePix(ctx, peakX, peakY, peakX - bw / 2 - 6, topY, snowy ? PAL.snowShade : PAL.roofLite);
+    linePix(ctx, peakX, peakY, peakX + bw / 2 + 6, topY, snowy ? PAL.snowShade : PAL.roofLite);
+    // eaves fascia (+ icicles in winter)
     px(ctx, bx - 8, topY - 2, bw + 16, 3, PAL.trim);
+    if (snowy) {
+      for (let x = bx - 6; x < bx + bw + 6; x += 6) {
+        px(ctx, x, topY + 1, 1, 2 + ((x * 5) % 3), '#dff0fb');
+      }
+    }
 
     // chimney piercing the right slope
     px(ctx, 168, 96, 12, 36, PAL.chimney);
     px(ctx, 177, 96, 3, 36, PAL.chimneyDark);
     px(ctx, 166, 94, 16, 4, PAL.chimneyDark);
     px(ctx, 168, 98, 2, 2, PAL.chimneyDark);
+    if (snowy) px(ctx, 165, 91, 18, 3, PAL.snow);
 
     // walls
     px(ctx, bx, topY, bw, baseY - topY, PAL.wall);
@@ -173,8 +205,9 @@ const World = {
     px(ctx, bx, baseY - 4, bw, 4, PAL.crack);
 
     // door with awning + porch steps
-    px(ctx, 112, 164, 28, 4, PAL.roofDark);
+    px(ctx, 112, 164, 28, 4, snowy ? PAL.snowShade : PAL.roofDark);
     px(ctx, 112, 164, 28, 1, PAL.trim);
+    if (snowy) px(ctx, 111, 161, 30, 3, PAL.snow);
     px(ctx, 118, 170, 16, 28, PAL.doorDark);
     px(ctx, 120, 172, 12, 26, PAL.door);
     plot(ctx, 130, 184, PAL.knob);
@@ -193,9 +226,13 @@ const World = {
       px(ctx, x - 2, y + 16, 22, 2, PAL.trim);
       if (box) {
         px(ctx, x - 1, y + 18, 20, 5, PAL.wood);
-        for (let i = 0; i < 3; i++) {
-          px(ctx, x + 1 + i * 6, y + 15, 4, 3, '#e23b5a');
-          plot(ctx, x + 2 + i * 6, y + 14, '#ff6b84');
+        if (this.snowy()) {
+          px(ctx, x - 1, y + 15, 20, 3, PAL.snow); // the box rests under snow
+        } else {
+          for (let i = 0; i < 3; i++) {
+            px(ctx, x + 1 + i * 6, y + 15, 4, 3, '#e23b5a');
+            plot(ctx, x + 2 + i * 6, y + 14, '#ff6b84');
+          }
         }
       }
     };
@@ -224,10 +261,32 @@ const World = {
     px(ctx, 41, 150, 2, 48, PAL.woodDark);
     linePix(ctx, 40, 160, 52, 148, PAL.wood);
     linePix(ctx, 40, 170, 28, 158, PAL.wood);
-    blob(ctx, 40, 142, 28, 17, PAL.treeLineDark);
-    blob(ctx, 38, 137, 23, 13, PAL.treeLine);
-    for (let i = 0; i < 7; i++) {
-      blob(ctx, 22 + rnd() * 36, 126 + rnd() * 14, 3, 2, PAL.grassLite);
+    if (this.snowy()) {
+      // snow-capped evergreen: three stacked tiers, heavy snow on each edge
+      const cx = 40;
+      for (let tier = 0; tier < 3; tier++) {
+        const baseY = 152 - tier * 13; // 152, 139, 126
+        const hw = 25 - tier * 7;      // 25, 18, 11
+        for (let r = 0; r < 12; r++) {
+          const w2 = Math.round(hw * (r / 11));
+          px(ctx, cx - w2, baseY - 12 + r, w2 * 2 + 1, 1,
+            r >= 9 ? PAL.treeLineDark : PAL.treeLine);
+        }
+        // snow clumps heavy on the branch edges + a shaded underside line
+        px(ctx, cx - hw - 1, baseY - 3, 4, 3, PAL.snow);
+        px(ctx, cx + hw - 3, baseY - 3, 4, 3, PAL.snow);
+        px(ctx, cx - hw + 2, baseY - 1, Math.round(hw * 2) - 3, 1, PAL.snowShade);
+      }
+      px(ctx, cx - 2, 112, 4, 3, PAL.snow); // snowy tip
+      for (let i = 0; i < 7; i++) {
+        plot(ctx, 22 + rnd() * 36, 118 + rnd() * 30, '#ffffff');
+      }
+    } else {
+      blob(ctx, 40, 142, 28, 17, PAL.treeLineDark);
+      blob(ctx, 38, 137, 23, 13, PAL.treeLine);
+      for (let i = 0; i < 7; i++) {
+        blob(ctx, 22 + rnd() * 36, 126 + rnd() * 14, 3, 2, PAL.grassLite);
+      }
     }
   },
 
@@ -238,22 +297,25 @@ const World = {
     px(ctx, 364, 218, 4, 12, PAL.woodDark);
     for (let y = 212; y < 219; y++) {
       const hw = Math.round((y - 211) * 2.2);
-      px(ctx, 358 - hw, y, hw * 2 + 1, 1, PAL.roofDark);
+      px(ctx, 358 - hw, y, hw * 2 + 1, 1, this.snowy() ? PAL.snow : PAL.roofDark);
     }
     blob(ctx, 357, 226, 4, 4, '#4a3320');
     drawBoneIcon(ctx, 353, 218, PAL.fur, null);
 
     // water bowl + ball
     blob(ctx, 376, 228, 5, 2, PAL.metalDark);
-    blob(ctx, 376, 227, 4, 1, PAL.water);
+    blob(ctx, 376, 227, 4, 1, this.C('water'));
+    if (this.snowy()) plot(ctx, 375, 227, '#ffffff'); // frozen over
     blob(ctx, 390, 227, 3, 3, PAL.hydrant);
     px(ctx, 388, 226, 5, 1, PAL.fur);
+    if (this.snowy()) blob(ctx, 390, 229, 4, 2, PAL.snow); // ball half-buried
 
     // corner mailbox
     px(ctx, 424, 232, 3, 8, PAL.woodDark);
     px(ctx, 420, 226, 11, 6, PAL.metalDark);
     px(ctx, 420, 226, 11, 2, PAL.metal);
     px(ctx, 429, 224, 2, 3, PAL.hydrant);
+    if (this.snowy()) px(ctx, 419, 224, 13, 2, PAL.snow);
 
     // sprinkler head in the lawn (arcs animate on top)
     px(ctx, 179, 222, 3, 6, PAL.metalDark);
@@ -264,6 +326,7 @@ const World = {
     blob(ctx, 408, 211, 5, 5, PAL.hydrant);
     plot(ctx, 404, 211, PAL.fur); plot(ctx, 412, 211, PAL.fur);
     plot(ctx, 408, 207, PAL.fur); plot(ctx, 408, 215, PAL.fur);
+    if (this.snowy()) px(ctx, 404, 205, 9, 2, PAL.snow);
 
     // fire hydrant on the sidewalk (slim and tall, not squat)
     px(ctx, 93, 243, 9, 2, PAL.concreteShade);   // base plate
@@ -278,50 +341,94 @@ const World = {
     plot(ctx, 92, 237, PAL.metal);
     plot(ctx, 104, 237, PAL.metal);
     px(ctx, 95, 236, 6, 1, PAL.hydrantDark);     // mid flange
+    if (this.snowy()) {
+      blob(ctx, 98, 230, 3, 1.5, PAL.snow);      // cap on the dome
+      px(ctx, 95, 235, 6, 1, PAL.snowShade);     // dusting on the flange
+    }
 
     // street lamp on the left
     px(ctx, 14, 206, 3, 38, PAL.metalDark);
     px(ctx, 14, 204, 10, 3, PAL.metalDark);
     blob(ctx, 24, 209, 2, 2, PAL.sunMid);
+    if (this.snowy()) px(ctx, 14, 203, 10, 1, PAL.snow);
 
     // hedge bordering the crossing sidewalk
-    blob(ctx, 408, 224, 7, 6, PAL.treeLineDark);
-    blob(ctx, 406, 218, 6, 5, PAL.treeLine);
-    plot(ctx, 404, 216, PAL.grassLite);
-    plot(ctx, 410, 220, PAL.grassLite);
+    blob(ctx, 408, 224, 7, 6, this.C('treeLineDark'));
+    blob(ctx, 406, 218, 6, 5, this.C('treeLine'));
+    plot(ctx, 404, 216, this.C('grassLite'));
+    plot(ctx, 410, 220, this.C('grassLite'));
+    if (this.snowy()) {
+      blob(ctx, 406, 215, 5, 2.5, PAL.snow);
+      blob(ctx, 410, 221, 4, 2, PAL.snow);
+    }
 
-    // flowers: daisies by the tree, tulips along the fence line
-    for (let i = 0; i < 9; i++) {
-      drawFlower(ctx, 18 + Math.floor(rnd() * 60), 206 + Math.floor(rnd() * 22), 'daisy');
+    if (this.snowy()) {
+      // wind-drifted mounds where the flowers used to be...
+      for (let i = 0; i < 8; i++) {
+        const x = 14 + rnd() * 390;
+        const y = 204 + rnd() * 24;
+        blob(ctx, x, y, 4 + rnd() * 5, 2, PAL.snow);
+        plot(ctx, x - 2, y + 2, PAL.snowShade);
+      }
+      // ...and the snowman, proudly on duty
+      this._snowman(ctx);
+    } else {
+      // flowers: daisies by the tree, tulips along the fence line
+      for (let i = 0; i < 9; i++) {
+        drawFlower(ctx, 18 + Math.floor(rnd() * 60), 206 + Math.floor(rnd() * 22), 'daisy');
+      }
+      for (let i = 0; i < 14; i++) {
+        const x = 210 + Math.floor(rnd() * 190);
+        if (x > 112 && x < 140) continue;
+        const kinds = ['tulipR', 'tulipY', 'tulipP'];
+        drawFlower(ctx, x, 203 + Math.floor(rnd() * 6), kinds[Math.floor(rnd() * 3)]);
+      }
     }
-    for (let i = 0; i < 14; i++) {
-      const x = 210 + Math.floor(rnd() * 190);
-      if (x > 112 && x < 140) continue;
-      const kinds = ['tulipR', 'tulipY', 'tulipP'];
-      drawFlower(ctx, x, 203 + Math.floor(rnd() * 6), kinds[Math.floor(rnd() * 3)]);
-    }
+  },
+
+  // ---------- the winter level's snowman ----------
+  _snowman(ctx) {
+    const x = 300;
+    blob(ctx, x, 229, 5, 2, PAL.snowDeep);      // contact shadow on the snow
+    // shade rims first (slightly larger, offset down), snow stacked on top
+    blob(ctx, x, 225, 7.5, 6.5, PAL.snowShade); // body rim
+    blob(ctx, x, 224, 7, 6, PAL.snow);
+    blob(ctx, x, 215, 5.5, 5, PAL.snowShade);   // head rim
+    blob(ctx, x, 214, 5, 4.5, PAL.snow);
+    plot(ctx, x - 2, 213, PAL.eye);                // coal eyes
+    plot(ctx, x + 2, 213, PAL.eye);
+    px(ctx, x + 3, 215, 3, 1, '#e8722f');          // carrot nose
+    plot(ctx, x + 5, 215, '#c95f22');
+    px(ctx, x - 4, 217, 9, 2, PAL.sweater);        // scarf, Daisy-red
+    px(ctx, x + 3, 218, 2, 4, PAL.sweaterDark);
+    plot(ctx, x, 222, PAL.eye);                    // coal buttons
+    plot(ctx, x, 225, PAL.eye);
+    linePix(ctx, x - 6, 217, x - 12, 210, PAL.woodDark); // stick arms
+    linePix(ctx, x + 6, 217, x + 12, 209, PAL.woodDark);
+    plot(ctx, x - 12, 209, PAL.woodDark);
+    plot(ctx, x + 12, 208, PAL.woodDark);
   },
 
   // ---------- animated sky ----------
   drawSky(ctx, t) {
-    px(ctx, 0, 0, VW, 42, PAL.skyTop);
-    px(ctx, 0, 42, VW, 40, PAL.skyMid);
-    px(ctx, 0, 82, VW, 30, PAL.skyLow);
-    px(ctx, 0, 112, VW, LAYOUT.horizonY - 112, PAL.skyHorizon);
+    px(ctx, 0, 0, VW, 42, this.C('skyTop'));
+    px(ctx, 0, 42, VW, 40, this.C('skyMid'));
+    px(ctx, 0, 82, VW, 30, this.C('skyLow'));
+    px(ctx, 0, 112, VW, LAYOUT.horizonY - 112, this.C('skyHorizon'));
     // dithered transitions for that retro gradient feel
-    this._ditherRow(ctx, 42, PAL.skyTop, PAL.skyMid);
-    this._ditherRow(ctx, 82, PAL.skyMid, PAL.skyLow);
-    this._ditherRow(ctx, 112, PAL.skyLow, PAL.skyHorizon);
+    this._ditherRow(ctx, 42, this.C('skyTop'), this.C('skyMid'));
+    this._ditherRow(ctx, 82, this.C('skyMid'), this.C('skyLow'));
+    this._ditherRow(ctx, 112, this.C('skyLow'), this.C('skyHorizon'));
 
-    // sun with slow rotating rays
+    // sun with slow rotating rays (pale winter sun in the snow level)
     const sx = 398, sy = 44;
     for (let i = 0; i < 12; i++) {
       const a = t * 0.12 + (i * Math.PI) / 6;
       linePix(ctx, sx + Math.cos(a) * 17, sy + Math.sin(a) * 17,
-                   sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, PAL.sunRay);
+                   sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, this.C('sunRay'));
     }
-    blob(ctx, sx, sy, 15, 15, PAL.sunMid);
-    blob(ctx, sx, sy, 11, 11, PAL.sunCore);
+    blob(ctx, sx, sy, 15, 15, this.C('sunMid'));
+    blob(ctx, sx, sy, 11, 11, this.C('sunCore'));
 
     // drifting clouds
     for (const c of this.clouds) {
@@ -358,7 +465,8 @@ const World = {
 
   // ---------- chimney smoke (drawn after the static layer) ----------
   drawSmoke(ctx, t) {
-    for (let k = 0; k < 4; k++) {
+    const n = this.snowy() ? 6 : 4; // the chimney works harder in winter
+    for (let k = 0; k < n; k++) {
       const p = ((t * 0.45) + k * 0.25) % 1;
       const x = 174 + Math.sin(p * 7 + k * 2) * 3 + p * 8;
       const y = 92 - p * 30;
@@ -371,6 +479,7 @@ const World = {
 
   // ---------- sprinkler arcs (animated over the static layer) ----------
   drawSprinkler(ctx, t) {
+    if (this.snowy()) return; // frozen solid until spring
     const cyc = t % 9;
     if (cyc >= 3.2) return; // rests between waterings
     for (let side = -1; side <= 1; side += 2) {
@@ -380,6 +489,22 @@ const World = {
         const dy = -p * (1 - p) * 46 - 2;
         px(ctx, 180 + dx, 222 + dy, 1, 1, p > 0.75 ? PAL.fur : PAL.water);
       }
+    }
+  },
+
+  // ---------- falling snow (drawn above the entities) ----------
+  drawWeather(ctx, t) {
+    if (!this.snowy()) return;
+    for (let i = 0; i < 64; i++) {
+      const sx = (i * 137.5) % VW;
+      const sy = (i * 89.3) % VH;
+      const fall = 13 + (i % 5) * 6;
+      const y = (sy + t * fall) % VH;
+      const x = (sx + t * (5 + (i % 3) * 4) + Math.sin(t * 1.3 + i * 2.1) * 9 + VH * 2) % VW;
+      ctx.globalAlpha = 0.45 + (i % 3) * 0.22;
+      const big = i % 9 === 0;
+      px(ctx, x, y, big ? 2 : 1, big ? 2 : 1, i % 7 === 0 ? PAL.snowDeep : '#ffffff');
+      ctx.globalAlpha = 1;
     }
   },
 

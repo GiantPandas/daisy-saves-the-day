@@ -22,6 +22,8 @@ const Game = {
   pedTimer: 1.2, bfTimer: 0, carTimer: 5, treatTimer: 3.5,
   heartTimer: 0, confettiTimer: 0, winT: 0, flashT: 0,
   won: false,
+  theme: 'sunny', // sunny | snowy level
+  titleSel: 0,
 
   keys: new Set(),
   _heldOnce: new Set(),
@@ -41,6 +43,16 @@ const Game = {
     this.ctx.imageSmoothingEnabled = false;
     window.addEventListener('error', e => { this.errorMsg = String(e.message); });
 
+    // level theme: remembered choice, or ?theme=snowy for screenshots
+    const params = new URLSearchParams(location.search);
+    this.shotMode = params.get('shot');
+    if (params.get('theme') === 'snowy') { this.theme = 'snowy'; this.titleSel = 1; }
+    else {
+      try {
+        if (localStorage.getItem('dd_theme') === 'snowy') { this.theme = 'snowy'; this.titleSel = 1; }
+      } catch (e) {}
+    }
+    World.theme = this.theme;
     World.init();
     this.resetScene();
     Music.load(); // prefetch track list so the title can report it pre-gesture
@@ -49,8 +61,6 @@ const Game = {
     this.fit();
     window.addEventListener('resize', () => this.fit());
 
-    const params = new URLSearchParams(location.search);
-    this.shotMode = params.get('shot');
     if (this.shotMode) { this.setupShot(this.shotMode); this.render(); return; }
 
     let last = performance.now();
@@ -97,16 +107,35 @@ const Game = {
         if (e.code === 'KeyM') AudioSys.toggleMute();
         if (e.code === 'KeyP' || e.code === 'Escape') this.togglePause();
         if (e.code === 'KeyR') this.restart();
-        if (this.state === 'title') this.startGame();
+        if (this.state === 'title') {
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.setTitleSel(0);
+          else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.setTitleSel(1);
+          else if (e.code === 'Digit1' || e.code === 'Numpad1') this.startGame('sunny');
+          else if (e.code === 'Digit2' || e.code === 'Numpad2') this.startGame('snowy');
+          else this.startGame();
+        }
+        if (this.state === 'end' && e.code === 'KeyT') this.toTitle();
       }
     });
     window.addEventListener('keyup', e => {
       this.keys.delete(e.code);
       if (this._heldOnce) this._heldOnce.delete(e.code);
     });
-    this.canvas.addEventListener('pointerdown', () => {
+    this.canvas.addEventListener('pointerdown', (e) => {
       AudioSys.init();
-      if (this.state === 'title') this.startGame();
+      if (this.state === 'title') {
+        // clicking a level card picks that level directly
+        const r = this.canvas.getBoundingClientRect();
+        const mx = (e.clientX - r.left) * (VW / r.width);
+        const my = (e.clientY - r.top) * (VH / r.height);
+        for (const c of this._cardRects || []) {
+          if (mx >= c.x && mx <= c.x + c.w && my >= c.y && my <= c.y + c.h) {
+            this.startGame(c.theme);
+            return;
+          }
+        }
+        this.startGame();
+      }
       else if (this.state === 'play') this.barkQueued = true;
       else if (this.state === 'end') this.restart();
     });
@@ -149,6 +178,12 @@ const Game = {
         (gp.buttons[3] && gp.buttons[3].pressed);
       if (bark && !this.padPrev.bark) { input.barkPressed = true; this.barkQueued = true; }
       this.padPrev.bark = bark;
+      if (this.state === 'title') {
+        const tl = ax < -0.5, tr2 = ax > 0.5;
+        if (tl && !this.padPrev.tL) this.setTitleSel(0);
+        if (tr2 && !this.padPrev.tR) this.setTitleSel(1);
+        this.padPrev.tL = tl; this.padPrev.tR = tr2;
+      }
       const anyA = jump || bark;
       if (anyA && this.state === 'title') this.startGame();
     }
@@ -188,11 +223,25 @@ const Game = {
   },
 
   // ---------------- state transitions ----------------
-  startGame() {
+  startGame(themeArg) {
     if (this.state !== 'title') return;
+    const th = themeArg || (this.titleSel === 1 ? 'snowy' : 'sunny');
+    this.theme = th;
+    try { localStorage.setItem('dd_theme', th); } catch (e) {}
+    if (World.theme !== th) { World.theme = th; World.init(); }
+    this.resetScene(); // respawn so flyers/peds wear the right theme's colors
     this.state = 'play';
     AudioSys.init();
     Music.start();
+  },
+
+  // Level cards on the title: switching re-renders the world behind the menu.
+  setTitleSel(i) {
+    if (this.titleSel === i) return;
+    this.titleSel = i;
+    const th = i === 1 ? 'snowy' : 'sunny';
+    if (World.theme !== th) { World.theme = th; World.init(); this.resetScene(); }
+    if (AudioSys.ctx) AudioSys.blip();
   },
 
   togglePause() {
@@ -205,6 +254,13 @@ const Game = {
     this.resetScene();
     this.state = 'play';
     this.showUI(false);
+  },
+
+  // Back to the level-select screen (T on the end screens).
+  toTitle() {
+    this.state = 'title';
+    this.showUI(false);
+    this.resetScene();
   },
 
   showUI(show) {
@@ -458,6 +514,7 @@ const Game = {
       ctx.globalAlpha = 1;
     }
     Popups.draw(ctx);
+    World.drawWeather(ctx, this.t); // snow falls in front of everything
 
     if (this.state === 'play' || this.state === 'pause') this.drawHUD(ctx);
     if (this.state === 'title') this.drawTitle(ctx);
@@ -518,20 +575,55 @@ const Game = {
       ctx.globalAlpha = 1;
       drawTextC(ctx, str, VW / 2, y, color || PAL.paper, scale, null);
     };
-    chip('DAISY', 4, 24);
-    chip('SAVES THE DAY', 2, 58, PAL.sweaterLite);
-    chip("A GOOD DOG'S BIG DAY ON HER CORNER LOT", 1, 80);
+    chip('DAISY', 4, 18);
+    chip('SAVES THE DAY', 2, 54, PAL.sweaterLite);
+    chip("A GOOD DOG'S BIG DAY ON HER CORNER LOT", 1, 76);
+
+    // level cards: the world behind re-renders live as you switch
+    const cw = 128, chh = 26, cy = 96, gap = 10;
+    this._cardRects = [];
+    const cards = [
+      { name: 'SUNNY DAY', theme: 'sunny', icon: 'sun' },
+      { name: 'SNOWY DAY', theme: 'snowy', icon: 'snow' },
+    ];
+    cards.forEach((cd, i) => {
+      const cx0 = Math.round(VW / 2 - cw - gap / 2 + i * (cw + gap));
+      const sel = this.titleSel === i;
+      ctx.globalAlpha = sel ? 0.8 : 0.5;
+      px(ctx, cx0, cy, cw, chh, PAL.ink);
+      ctx.globalAlpha = 1;
+      if (sel) { // chunky highlight border
+        px(ctx, cx0, cy, cw, 1, PAL.sunMid);
+        px(ctx, cx0, cy + chh - 1, cw, 1, PAL.sunMid);
+        px(ctx, cx0, cy, 1, chh, PAL.sunMid);
+        px(ctx, cx0 + cw - 1, cy, 1, chh, PAL.sunMid);
+      }
+      const ix = cx0 + 13, iy = cy + chh / 2;
+      if (cd.icon === 'sun') {
+        blob(ctx, ix, iy, 5, 5, PAL.sunMid);
+        blob(ctx, ix, iy, 3, 3, PAL.sunCore);
+      } else { // snowflake: three crossed strokes
+        for (let a = 0; a < 3; a++) {
+          const ang = (a * Math.PI) / 3;
+          linePix(ctx, ix - Math.cos(ang) * 5, iy - Math.sin(ang) * 5,
+                      ix + Math.cos(ang) * 5, iy + Math.sin(ang) * 5, '#cfe8ff');
+        }
+      }
+      drawText(ctx, cd.name, cx0 + 26, cy + chh / 2 - 3, sel ? PAL.sunMid : PAL.paper, 1, null);
+      this._cardRects.push({ x: cx0, y: cy, w: cw, h: chh, theme: cd.theme });
+    });
 
     if (Math.sin(this.t * 4) > -0.4) {
-      chip('CLICK OR PRESS ANY KEY', 1, 130, PAL.sunMid);
+      chip('PRESS 1 / 2 OR CLICK A CARD', 1, 130, PAL.sunMid);
     }
-    let y = 150;
+    let y = 146;
+    const flyer = this.titleSel === 1 ? 'FROST WISPS' : 'BUTTERFLIES';
     const lines = [
       'ARROWS / WASD - RUN THE WHOLE YARD   SPACE - JUMP (HOLD FOR HEIGHT)',
       'J / K / X / Z OR CLICK - BARK AT PASSERS-BY',
     ];
     if (this.padConnected) lines.push('GAMEPAD: STICK/D-PAD MOVE   A JUMP-HOLD   X BARK   START PAUSE');
-    lines.push('CATCH BUTTERFLIES + TREATS TO FILL THE METER!');
+    lines.push('CATCH ' + flyer + ' + TREATS TO FILL THE METER!');
     lines.push('TREATS GIVE A SUPER JUMP - HIGH FLYERS NEED IT!');
     lines.push('SNAG A TREAT MIDAIR FOR A BONUS + CONFETTI!');
     for (const ln of lines) { chip(ln, 1, y); y += 13; }
@@ -549,7 +641,7 @@ const Game = {
       drawTextC(ctx, 'THE ICE CREAM AWAITS ANOTHER DAY...', VW / 2, 84, PAL.paper, 1, PAL.ink);
       drawTextC(ctx, 'SCORE ' + Math.round(this.score) + ' / ' + TARGET_SCORE, VW / 2, 98, PAL.sunMid, 1, PAL.ink);
       if (Math.sin(this.t * 4) > -0.4) {
-        drawTextC(ctx, 'PRESS R TO TRY AGAIN', VW / 2, 122, PAL.sunMid, 1, PAL.ink);
+        drawTextC(ctx, 'PRESS R RETRY   T CHANGE LEVEL', VW / 2, 122, PAL.sunMid, 1, PAL.ink);
       }
     }
   },
@@ -559,7 +651,7 @@ const Game = {
     drawTextC(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 42, PAL.sunMid, 1, PAL.ink);
     drawTextC(ctx, 'SCORE ' + Math.round(this.score), VW / 2, 56, PAL.paper, 1, PAL.ink);
     if (Math.sin(this.t * 4) > -0.4) {
-      drawTextC(ctx, 'PRESS R TO PLAY AGAIN', VW / 2, 236, PAL.sunMid, 1, PAL.ink);
+      drawTextC(ctx, 'PRESS R AGAIN   T CHANGE LEVEL', VW / 2, 236, PAL.sunMid, 1, PAL.ink);
     }
   },
 
@@ -584,6 +676,7 @@ const Game = {
     Particles.draw(ctx);
     ctx.restore();
 
+    World.drawWeather(ctx, this.t); // foreground snow over the zoom
     this.drawEndWinText(ctx);
     if (this.errorMsg && this.shotMode) {
       drawText(ctx, 'ERR: ' + this.errorMsg.slice(0, 60), 4, VH - 10, '#ff4040', 1, null);
@@ -611,7 +704,7 @@ const Game = {
       this.t = 2.2;
       return;
     }
-    if (mode === 'title') { this.state = 'title'; this.t = 1.4; return; }
+    if (mode === 'title') { this.state = 'title'; this.t = 0.35; return; }
 
     // hero scene: Daisy mid-bark-jump, action everywhere
     this.state = 'play';
