@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daisy Saves the Day</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="480" height="270"></canvas>
+
+    <!-- pause panel (DOM so the volume sliders are easy & accessible) -->
+    <div id="ui" class="hidden">
+      <div class="panel">
+        <h1>PAUSED</h1>
+        <label class="slider-row">
+          <span>MUSIC</span>
+          <input type="range" id="volMusic" min="0" max="100" step="1" value="70">
+        </label>
+        <label class="slider-row">
+          <span>SOUND</span>
+          <input type="range" id="volSfx" min="0" max="100" step="1" value="80">
+        </label>
+        <div class="btns">
+          <button id="btnResume">RESUME</button>
+          <button id="btnRestart">RESTART</button>
+        </div>
+        <p class="tip">M MUTES EVERYTHING &middot; ESC RESUMES</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/palette.js"></script>
+  <script src="js/font.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

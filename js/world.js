@@ -1,0 +1,391 @@
+// ============================================================
+// The scene: sunny corner lot. Static parts (house, streets,
+// fence, yard props) are pre-rendered once to an offscreen
+// canvas; sky, sun rays, clouds, birds and chimney smoke are
+// animated on top each frame.
+// ============================================================
+'use strict';
+
+const World = {
+  bg: null,
+  clouds: [
+    { x0: 40, y: 34, s: 1.0, spd: 3.2 },
+    { x0: 210, y: 58, s: 0.7, spd: 2.1 },
+    { x0: 350, y: 22, s: 1.2, spd: 4.0 },
+  ],
+
+  init() {
+    this.bg = document.createElement('canvas');
+    this.bg.width = VW; this.bg.height = VH;
+    const ctx = this.bg.getContext('2d');
+    const rnd = mulberry32(20261213);
+
+    this._distant(ctx, rnd);
+    this._streetAndWalk(ctx, rnd);
+    this._crossStreet(ctx);
+    this._lawn(ctx, rnd);
+    this._house(ctx);
+    this._fence(ctx);
+    this._tree(ctx, rnd);
+    this._props(ctx, rnd);
+  },
+
+  // ---------- distant land behind everything ----------
+  _distant(ctx, rnd) {
+    px(ctx, 0, LAYOUT.horizonY - 6, VW, 6, PAL.haze);
+    // the far field receding from the horizon down to our lawn line
+    px(ctx, 0, LAYOUT.horizonY, VW, LAYOUT.lawnTopY - LAYOUT.horizonY, PAL.grass);
+    px(ctx, 0, LAYOUT.horizonY, VW, 9, PAL.treeLine);
+    for (let x = 0; x < VW; x += 2) {
+      plot(ctx, x, LAYOUT.horizonY + 9 + (x % 4), PAL.treeLine);
+      plot(ctx, x + 1, LAYOUT.horizonY + 10 + ((x + 2) % 4), PAL.grass);
+    }
+    // distant bushes for depth
+    for (let i = 0; i < 26; i++) {
+      const x = rnd() * VW;
+      const y = 148 + rnd() * 34;
+      blob(ctx, x, y, 3 + rnd() * 4, 2 + rnd() * 2, rnd() < 0.5 ? PAL.treeLine : PAL.treeLineDark);
+    }
+    for (let i = 0; i < 60; i++) {
+      plot(ctx, rnd() * VW, 146 + rnd() * 48, PAL.grassDark);
+    }
+    // tree line blobs
+    for (let x = -6; x < VW + 6; x += 7) {
+      const h = 6 + rnd() * 8;
+      blob(ctx, x, LAYOUT.horizonY - 4 - h / 2, 5, h / 2 + 2, PAL.treeLineDark);
+    }
+    for (let x = -2; x < VW + 4; x += 11) {
+      const h = 4 + rnd() * 6;
+      blob(ctx, x, LAYOUT.horizonY - 5 - h / 2, 4, h / 2 + 1, PAL.treeLine);
+    }
+    // neighbor house peeking on the far left
+    px(ctx, 0, 156, 40, LAYOUT.houseBaseY - 156, PAL.neighborWall);
+    for (let y = 140; y < 158; y++) {
+      const hw = Math.round((y - 140) * 1.4);
+      px(ctx, 20 - hw, y, hw * 2 + 1, 1, PAL.neighborRoof);
+    }
+    px(ctx, 6, 164, 8, 8, PAL.windowGlow);
+    px(ctx, 5, 163, 10, 1, PAL.trim);
+  },
+
+  // ---------- the perpendicular street (makes it a corner lot) ----------
+  _crossStreet(ctx) {
+    for (let y = LAYOUT.horizonY; y < 246; y++) {
+      const t = (y - LAYOUT.horizonY) / (246 - LAYOUT.horizonY);
+      const x0 = lerp(448, 416, t);
+      const x1 = lerp(464, 478, t);
+      // sidewalks hugging the road
+      const sw = Math.round(7 * (0.35 + t));
+      px(ctx, x0 - sw, y, sw, 1, PAL.concrete);
+      px(ctx, x0 - sw, y, 1, 1, PAL.curb);
+      px(ctx, x1, y, Math.round(sw * 0.8), 1, PAL.concrete);
+      // asphalt
+      px(ctx, x0, y, Math.round(x1 - x0), 1, PAL.asphalt);
+      // center dashes
+      if (Math.floor(y / 6) % 2 === 0) {
+        const w = Math.max(1, Math.round(1 + t * 2));
+        px(ctx, (x0 + x1) / 2 - w / 2, y, w, 1, PAL.line);
+      }
+    }
+    // zebra stripes where it meets the main street (drawn over asphalt)
+    for (let x = 420; x <= 472; x += 8) px(ctx, x, 250, 4, 18, PAL.line);
+    px(ctx, 416, 245, 62, 1, PAL.concreteShade); // far curb of the intersection
+  },
+
+  // ---------- main street + sidewalk ----------
+  _streetAndWalk(ctx, rnd) {
+    px(ctx, 0, LAYOUT.streetTopY, VW, VH - LAYOUT.streetTopY, PAL.asphalt);
+    px(ctx, 0, LAYOUT.streetTopY, VW, 2, PAL.asphaltDark);
+    for (let x = 4; x < VW; x += 18) px(ctx, x, 256, 10, 3, PAL.line);
+    // cracks + manhole
+    linePix(ctx, 90, 250, 110, 266, PAL.asphaltDark);
+    linePix(ctx, 300, 262, 330, 252, PAL.asphaltDark);
+    blob(ctx, 210, 263, 5, 3, PAL.metalDark);
+    blob(ctx, 210, 263, 3, 2, PAL.metal);
+
+    px(ctx, 0, 232, VW, 14, PAL.concrete);
+    px(ctx, 0, 232, VW, 2, PAL.curb);
+    for (let x = 12; x < VW; x += 26) px(ctx, x, 234, 1, 12, PAL.crack);
+    linePix(ctx, 60, 236, 74, 244, PAL.crack);
+    linePix(ctx, 350, 235, 338, 245, PAL.crack);
+    // weeds in the slab joints
+    for (let i = 0; i < 14; i++) {
+      const x = Math.floor(rnd() * VW);
+      plot(ctx, x, 233, PAL.grassDark);
+      plot(ctx, x + 1, 232, PAL.grass);
+    }
+  },
+
+  // ---------- the lovely lawn ----------
+  _lawn(ctx, rnd) {
+    // the lot ends where the crossing sidewalk begins
+    px(ctx, 0, LAYOUT.lawnTopY, 416, 232 - LAYOUT.lawnTopY, PAL.grass);
+    // mowing texture: seeded tufts and dry patches
+    for (let i = 0; i < 420; i++) {
+      const x = Math.floor(rnd() * 410);
+      const y = 200 + Math.floor(rnd() * 31);
+      const c = rnd() < 0.5 ? PAL.grassDark : PAL.grassLite;
+      if (rnd() < 0.7) plot(ctx, x, y, c);
+      else px(ctx, x, y, 2, 1, c);
+    }
+    for (let i = 0; i < 5; i++) {
+      blob(ctx, rnd() * 400, 206 + rnd() * 22, 4, 2, PAL.grassLite);
+    }
+    // walkway from the porch to the sidewalk
+    px(ctx, 116, LAYOUT.lawnTopY, 18, 232 - LAYOUT.lawnTopY, PAL.concrete);
+    for (let y = 204; y < 232; y += 7) px(ctx, 116, y, 18, 1, PAL.crack);
+    px(ctx, 116, LAYOUT.lawnTopY, 1, 34, PAL.concreteShade);
+    px(ctx, 133, LAYOUT.lawnTopY, 1, 34, PAL.concreteShade);
+  },
+
+  // ---------- the house ----------
+  _house(ctx) {
+    const bx = 52, bw = 150, topY = 132, baseY = LAYOUT.houseBaseY;
+    // roof mass (iconic triangle) with shingle rows
+    const peakX = bx + bw / 2, peakY = 104;
+    for (let y = peakY; y < topY; y++) {
+      const hw = Math.round(((y - peakY) / (topY - peakY)) * (bw / 2 + 6));
+      px(ctx, peakX - hw, y, hw * 2 + 1, 1, PAL.roof);
+    }
+    for (let y = peakY + 3; y < topY; y += 4) {
+      const hw = Math.round(((y - peakY) / (topY - peakY)) * (bw / 2 + 6));
+      px(ctx, peakX - hw, y, hw * 2 + 1, 1, PAL.roofDark);
+    }
+    // ridge + bargeboard highlights
+    px(ctx, peakX - 10, peakY, 20, 2, PAL.roofLite);
+    linePix(ctx, peakX, peakY, peakX - bw / 2 - 6, topY, PAL.roofLite);
+    linePix(ctx, peakX, peakY, peakX + bw / 2 + 6, topY, PAL.roofLite);
+    // eaves fascia
+    px(ctx, bx - 8, topY - 2, bw + 16, 3, PAL.trim);
+
+    // chimney piercing the right slope
+    px(ctx, 168, 96, 12, 36, PAL.chimney);
+    px(ctx, 177, 96, 3, 36, PAL.chimneyDark);
+    px(ctx, 166, 94, 16, 4, PAL.chimneyDark);
+    px(ctx, 168, 98, 2, 2, PAL.chimneyDark);
+
+    // walls
+    px(ctx, bx, topY, bw, baseY - topY, PAL.wall);
+    px(ctx, bx + bw - 6, topY, 6, baseY - topY, PAL.wallShade);
+    px(ctx, bx, topY, 3, baseY - topY, PAL.trim);
+    px(ctx, bx + bw - 3, topY, 3, baseY - topY, PAL.trim);
+    // foundation
+    px(ctx, bx, baseY - 4, bw, 4, PAL.crack);
+
+    // door with awning + porch steps
+    px(ctx, 112, 164, 28, 4, PAL.roofDark);
+    px(ctx, 112, 164, 28, 1, PAL.trim);
+    px(ctx, 118, 170, 16, 28, PAL.doorDark);
+    px(ctx, 120, 172, 12, 26, PAL.door);
+    plot(ctx, 130, 184, PAL.knob);
+    px(ctx, 122, 174, 8, 6, PAL.windowGlow); // door window
+    px(ctx, 114, baseY, 24, 4, PAL.porch);
+    px(ctx, 111, baseY + 4, 30, 4, PAL.porchShade);
+
+    // windows helper
+    const win = (x, y, box) => {
+      px(ctx, x - 4, y, 4, 16, PAL.shutter);
+      px(ctx, x + 18, y, 4, 16, PAL.shutter);
+      px(ctx, x - 1, y - 1, 20, 18, PAL.trim);
+      px(ctx, x, y, 18, 16, PAL.windowGlow);
+      px(ctx, x + 8, y, 2, 16, PAL.trim);
+      px(ctx, x, y + 7, 18, 2, PAL.trim);
+      px(ctx, x - 2, y + 16, 22, 2, PAL.trim);
+      if (box) {
+        px(ctx, x - 1, y + 18, 20, 5, PAL.wood);
+        for (let i = 0; i < 3; i++) {
+          px(ctx, x + 1 + i * 6, y + 15, 4, 3, '#e23b5a');
+          plot(ctx, x + 2 + i * 6, y + 14, '#ff6b84');
+        }
+      }
+    };
+    win(66, 142, false);
+    win(152, 142, false);
+    win(66, 162, true);
+    win(152, 162, false);
+  },
+
+  // ---------- white picket fence in front of the house ----------
+  _fence(ctx) {
+    const y0 = 184, y1 = LAYOUT.houseBaseY;
+    px(ctx, 4, 188, 400, 2, PAL.fenceShade);
+    px(ctx, 4, 194, 400, 2, PAL.fenceShade);
+    for (let x = 6; x < 404; x += 6) {
+      if (x > 112 && x < 136) continue; // gap at the walkway
+      px(ctx, x, y0 + 1, 3, y1 - y0 - 1, PAL.fence);
+      plot(ctx, x + 1, y0, PAL.fence);
+      px(ctx, x + 2, y0 + 1, 1, y1 - y0 - 1, PAL.fenceShade);
+    }
+  },
+
+  // ---------- shade tree (butterfly habitat) ----------
+  _tree(ctx, rnd) {
+    px(ctx, 36, 150, 7, 48, PAL.wood);
+    px(ctx, 41, 150, 2, 48, PAL.woodDark);
+    linePix(ctx, 40, 160, 52, 148, PAL.wood);
+    linePix(ctx, 40, 170, 28, 158, PAL.wood);
+    blob(ctx, 40, 142, 28, 17, PAL.treeLineDark);
+    blob(ctx, 38, 137, 23, 13, PAL.treeLine);
+    for (let i = 0; i < 7; i++) {
+      blob(ctx, 22 + rnd() * 36, 126 + rnd() * 14, 3, 2, PAL.grassLite);
+    }
+  },
+
+  // ---------- yard props: doghouse, bowl, ball, sign, mailbox, etc ----------
+  _props(ctx, rnd) {
+    // doghouse
+    px(ctx, 348, 218, 20, 12, PAL.wood);
+    px(ctx, 364, 218, 4, 12, PAL.woodDark);
+    for (let y = 212; y < 219; y++) {
+      const hw = Math.round((y - 211) * 2.2);
+      px(ctx, 358 - hw, y, hw * 2 + 1, 1, PAL.roofDark);
+    }
+    blob(ctx, 357, 226, 4, 4, '#4a3320');
+    drawBoneIcon(ctx, 353, 218, PAL.fur, null);
+
+    // water bowl + ball
+    blob(ctx, 376, 228, 5, 2, PAL.metalDark);
+    blob(ctx, 376, 227, 4, 1, PAL.water);
+    blob(ctx, 390, 227, 3, 3, PAL.hydrant);
+    px(ctx, 388, 226, 5, 1, PAL.fur);
+
+    // "GOOD DOG" yard sign
+    px(ctx, 240, 222, 2, 8, PAL.woodDark);
+    px(ctx, 232, 213, 19, 9, PAL.fence);
+    drawText(ctx, 'GOOD DOG', 234, 215, PAL.ink, 1, null);
+
+    // corner mailbox
+    px(ctx, 424, 232, 3, 8, PAL.woodDark);
+    px(ctx, 420, 226, 11, 6, PAL.metalDark);
+    px(ctx, 420, 226, 11, 2, PAL.metal);
+    px(ctx, 429, 224, 2, 3, PAL.hydrant);
+
+    // sprinkler head in the lawn (arcs animate on top)
+    px(ctx, 179, 222, 3, 6, PAL.metalDark);
+    plot(ctx, 180, 221, PAL.metal);
+
+    // stop sign at the corner
+    px(ctx, 407, 214, 2, 18, PAL.metalDark);
+    blob(ctx, 408, 211, 5, 5, PAL.hydrant);
+    plot(ctx, 404, 211, PAL.fur); plot(ctx, 412, 211, PAL.fur);
+    plot(ctx, 408, 207, PAL.fur); plot(ctx, 408, 215, PAL.fur);
+
+    // fire hydrant on the sidewalk
+    px(ctx, 94, 236, 6, 8, PAL.hydrant);
+    blob(ctx, 97, 236, 3, 2, PAL.hydrant);
+    px(ctx, 96, 232, 3, 3, PAL.hydrantDark);
+    blob(ctx, 93, 239, 1.5, 1.5, PAL.hydrantDark);
+    blob(ctx, 101, 239, 1.5, 1.5, PAL.hydrantDark);
+    px(ctx, 93, 244, 8, 1, PAL.concreteShade);
+
+    // street lamp on the left
+    px(ctx, 14, 206, 3, 38, PAL.metalDark);
+    px(ctx, 14, 204, 10, 3, PAL.metalDark);
+    blob(ctx, 24, 209, 2, 2, PAL.sunMid);
+
+    // hedge bordering the crossing sidewalk
+    blob(ctx, 408, 224, 7, 6, PAL.treeLineDark);
+    blob(ctx, 406, 218, 6, 5, PAL.treeLine);
+    plot(ctx, 404, 216, PAL.grassLite);
+    plot(ctx, 410, 220, PAL.grassLite);
+
+    // flowers: daisies by the tree, tulips along the fence line
+    for (let i = 0; i < 9; i++) {
+      drawFlower(ctx, 18 + Math.floor(rnd() * 60), 206 + Math.floor(rnd() * 22), 'daisy');
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = 210 + Math.floor(rnd() * 190);
+      if (x > 112 && x < 140) continue;
+      const kinds = ['tulipR', 'tulipY', 'tulipP'];
+      drawFlower(ctx, x, 203 + Math.floor(rnd() * 6), kinds[Math.floor(rnd() * 3)]);
+    }
+  },
+
+  // ---------- animated sky ----------
+  drawSky(ctx, t) {
+    px(ctx, 0, 0, VW, 42, PAL.skyTop);
+    px(ctx, 0, 42, VW, 40, PAL.skyMid);
+    px(ctx, 0, 82, VW, 30, PAL.skyLow);
+    px(ctx, 0, 112, VW, LAYOUT.horizonY - 112, PAL.skyHorizon);
+    // dithered transitions for that retro gradient feel
+    this._ditherRow(ctx, 42, PAL.skyTop, PAL.skyMid);
+    this._ditherRow(ctx, 82, PAL.skyMid, PAL.skyLow);
+    this._ditherRow(ctx, 112, PAL.skyLow, PAL.skyHorizon);
+
+    // sun with slow rotating rays
+    const sx = 398, sy = 44;
+    for (let i = 0; i < 12; i++) {
+      const a = t * 0.12 + (i * Math.PI) / 6;
+      linePix(ctx, sx + Math.cos(a) * 17, sy + Math.sin(a) * 17,
+                   sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, PAL.sunRay);
+    }
+    blob(ctx, sx, sy, 15, 15, PAL.sunMid);
+    blob(ctx, sx, sy, 11, 11, PAL.sunCore);
+
+    // drifting clouds
+    for (const c of this.clouds) {
+      const x = ((c.x0 + t * c.spd) % (VW + 90)) - 45;
+      const y = c.y, s = c.s;
+      blob(ctx, x, y + 2 * s, 10 * s, 4 * s, PAL.cloudShade);
+      blob(ctx, x - 7 * s, y + 2 * s, 6 * s, 3 * s, PAL.cloudShade);
+      blob(ctx, x + 7 * s, y + 2 * s, 7 * s, 3 * s, PAL.cloudShade);
+      blob(ctx, x, y, 10 * s, 4 * s, PAL.cloud);
+      blob(ctx, x - 7 * s, y, 6 * s, 3 * s, PAL.cloud);
+      blob(ctx, x + 7 * s, y, 7 * s, 3 * s, PAL.cloud);
+    }
+
+    // occasional bird flock crossing the sky
+    const cyc = t % 19;
+    if (cyc < 8) {
+      const bx = -20 + (cyc / 8) * (VW + 40);
+      for (let i = 0; i < 3; i++) {
+        const x = bx + i * 9, y = 46 + i * 5 + Math.sin(t * 6 + i) * 2;
+        const up = Math.sin(t * 10 + i * 2) > 0;
+        plot(ctx, x, y, PAL.bird);
+        plot(ctx, x - 1, y + (up ? -1 : 1), PAL.bird);
+        plot(ctx, x + 1, y + (up ? -1 : 1), PAL.bird);
+      }
+    }
+  },
+
+  _ditherRow(ctx, y, cA, cB) {
+    for (let x = 0; x < VW; x += 2) {
+      plot(ctx, x, y - 1, cB);
+      plot(ctx, x + 1, y, cA);
+    }
+  },
+
+  // ---------- chimney smoke (drawn after the static layer) ----------
+  drawSmoke(ctx, t) {
+    for (let k = 0; k < 4; k++) {
+      const p = ((t * 0.45) + k * 0.25) % 1;
+      const x = 174 + Math.sin(p * 7 + k * 2) * 3 + p * 8;
+      const y = 92 - p * 30;
+      const r = 2 + p * 3;
+      ctx.globalAlpha = clamp(1 - p * 0.9, 0, 1);
+      blob(ctx, x, y, r, r * 0.8, PAL.smoke);
+      ctx.globalAlpha = 1;
+    }
+  },
+
+  // ---------- sprinkler arcs (animated over the static layer) ----------
+  drawSprinkler(ctx, t) {
+    const cyc = t % 9;
+    if (cyc >= 3.2) return; // rests between waterings
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 16; i++) {
+        const p = ((i / 16) + cyc * 1.1) % 1;
+        const dx = side * (4 + p * 34);
+        const dy = -p * (1 - p) * 46 - 2;
+        px(ctx, 180 + dx, 222 + dy, 1, 1, p > 0.75 ? PAL.fur : PAL.water);
+      }
+    }
+  },
+
+  draw(ctx, t) {
+    this.drawSky(ctx, t);
+    ctx.drawImage(this.bg, 0, 0);
+    this.drawSmoke(ctx, t);
+    this.drawSprinkler(ctx, t);
+  },
+};
