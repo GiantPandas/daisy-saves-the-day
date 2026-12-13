@@ -301,17 +301,36 @@ const Game = {
         AudioSys.scare();
         this.owner.yell();
       } else if (p.type === 'cop') {
-        // cops salute a good dog: jackpot bonus, no fleeing
-        if (!p.salute(m.x < p.x ? -1 : 1)) continue;
-        this.combo++;
-        this.comboT = 5;
-        const mult = Math.min(this.combo, 4);
-        const pts = p.pts * mult;
-        this.score += pts;
-        Popups.add(p.x, LAYOUT.walkY - 30, '+' + pts + ' NICE DOG!', PAL.sunMid);
-        Particles.sparkleBurst(p.x, LAYOUT.walkY - 22);
-        AudioSys.salute();
-        this.rumble(60, 0.25);
+        p.barks++;
+        if (p.barks <= 2) {
+          // two salutes tolerated, each a jackpot
+          p.salute(m.x < p.x ? -1 : 1);
+          this.combo++;
+          this.comboT = 5;
+          const mult = Math.min(this.combo, 4);
+          const pts = p.pts * mult;
+          this.score += pts;
+          Popups.add(p.x, LAYOUT.walkY - 30, '+' + pts + (p.barks === 1 ? ' NICE DOG!' : ' AGAIN!'), PAL.sunMid);
+          Particles.sparkleBurst(p.x, LAYOUT.walkY - 22);
+          AudioSys.salute();
+          this.rumble(60, 0.25);
+        } else if (p.scare()) {
+          // third bark: the officer loses composure and runs — biggest bonus
+          this.combo++;
+          this.comboT = 5;
+          const mult = Math.min(this.combo, 4);
+          const pts = 80 * mult;
+          this.score += pts;
+          Popups.add(p.x, LAYOUT.walkY - 30, '+' + pts + ' OFFICER DOWN!', PAL.sunMid);
+          Particles.sparkleBurst(p.x, LAYOUT.walkY - 22);
+          for (let i = 0; i < 6; i++) {
+            Particles.confetti(p.x + (Math.random() - 0.5) * 22, LAYOUT.walkY - 18);
+          }
+          AudioSys.scare();
+          this.rumble(90, 0.4);
+        } else {
+          p.barks--; // already gone, no pay
+        }
       } else {
         if (!p.scare()) continue;
         this.combo++;

@@ -310,6 +310,7 @@ class Pedestrian {
     this.skin = PED_SKINS[Math.floor(Math.random() * PED_SKINS.length)];
     this.hair = PED_HAIRS[Math.floor(Math.random() * PED_HAIRS.length)];
     this.state = 'walk';
+    this.barks = 0; // barking at a cop counts up to the panic-flee jackpot
     this.sniffAt = -1;
     if (this.type === 'citizen' && Math.random() < 0.45) {
       this.sniffAt = 150 + Math.random() * 230;
@@ -346,8 +347,9 @@ class Pedestrian {
   }
 
   // Cops don't run — they stop, face the good dog and salute.
+  // Re-barking refreshes the salute; only a genuine flee refuses it.
   salute(towardDir) {
-    if (this.state === 'flee' || this.state === 'salute') return false;
+    if (this.state === 'flee') return false;
     this.state = 'salute';
     this.saluteT = 1.6;
     if (towardDir) this.dir = towardDir;
