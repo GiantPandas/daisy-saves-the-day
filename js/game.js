@@ -7,6 +7,16 @@
 const ROUND_TIME = 90;
 const TARGET_SCORE = 300;
 
+// The menu's readability treatment: translucent ink panel behind centered
+// text, shared by the title screen and both end cards (no drop-shadow glyphs).
+function panelText(ctx, str, cx, y, scale = 1, color) {
+  const w = textWidth(str, scale), h = 7 * scale;
+  ctx.globalAlpha = 0.55;
+  px(ctx, Math.round(cx - w / 2) - 5, y - 3, w + 10, h + 6, PAL.ink);
+  ctx.globalAlpha = 1;
+  drawTextC(ctx, str, cx, y, color || PAL.paper, scale, null);
+}
+
 const Game = {
   state: 'title', // title | play | pause | end
   t: 0,
@@ -291,7 +301,7 @@ const Game = {
     for (const p of this.peds) {
       if (p.state === 'flee') continue;
       const d = Math.hypot(p.x - m.x, (LAYOUT.walkY - 10) - m.y);
-      if (d >= 82) continue;
+      if (d >= 55) continue; // reach trimmed a third: combos take intent now
       if (p.type === 'mail') {
         // never bark at the mail carrier: meter hit + owner scolding
         if (!p.scare()) continue;
@@ -600,13 +610,7 @@ const Game = {
 
   drawTitle(ctx) {
     // readability without drop shadows: soft translucent panels behind the text
-    const chip = (str, scale, y, color) => {
-      const w = textWidth(str, scale), h = 7 * scale;
-      ctx.globalAlpha = 0.55;
-      px(ctx, Math.round(VW / 2 - w / 2) - 5, y - 3, w + 10, h + 6, PAL.ink);
-      ctx.globalAlpha = 1;
-      drawTextC(ctx, str, VW / 2, y, color || PAL.paper, scale, null);
-    };
+    const chip = (str, scale, y, color) => panelText(ctx, str, VW / 2, y, scale, color);
     chip('DAISY', 4, 18);
     chip('SAVES THE DAY', 2, 54, PAL.sweaterLite);
     chip("A GOOD DOG'S BIG DAY ON HER CORNER LOT", 1, 76);
@@ -668,22 +672,21 @@ const Game = {
 
   drawEnd(ctx) {
     if (!this.won) {
-      ctx.globalAlpha = 0.5; px(ctx, 0, 0, VW, VH, PAL.ink); ctx.globalAlpha = 1;
-      drawTextC(ctx, "TIME'S UP!", VW / 2, 56, PAL.paper, 3, PAL.ink);
-      drawTextC(ctx, 'THE ICE CREAM AWAITS ANOTHER DAY...', VW / 2, 84, PAL.paper, 1, PAL.ink);
-      drawTextC(ctx, 'SCORE ' + Math.round(this.score) + ' / ' + TARGET_SCORE, VW / 2, 98, PAL.sunMid, 1, PAL.ink);
+      panelText(ctx, "TIME'S UP!", VW / 2, 56, 3);
+      panelText(ctx, 'THE ICE CREAM AWAITS ANOTHER DAY...', VW / 2, 84);
+      panelText(ctx, 'SCORE ' + Math.round(this.score) + ' / ' + TARGET_SCORE, VW / 2, 98, 1, PAL.sunMid);
       if (Math.sin(this.t * 4) > -0.4) {
-        drawTextC(ctx, 'PRESS R RETRY   T CHANGE LEVEL', VW / 2, 122, PAL.sunMid, 1, PAL.ink);
+        panelText(ctx, 'PRESS R RETRY   T CHANGE LEVEL', VW / 2, 122, 1, PAL.sunMid);
       }
     }
   },
 
   drawEndWinText(ctx) {
-    drawTextC(ctx, 'GOOD DOG DAISY!', VW / 2, 14, PAL.paper, 3, PAL.ink);
-    drawTextC(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 42, PAL.sunMid, 1, PAL.ink);
-    drawTextC(ctx, 'SCORE ' + Math.round(this.score), VW / 2, 56, PAL.paper, 1, PAL.ink);
+    panelText(ctx, 'GOOD DOG DAISY!', VW / 2, 14, 3);
+    panelText(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 42, 1, PAL.sunMid);
+    panelText(ctx, 'SCORE ' + Math.round(this.score), VW / 2, 56);
     if (Math.sin(this.t * 4) > -0.4) {
-      drawTextC(ctx, 'PRESS R AGAIN   T CHANGE LEVEL', VW / 2, 236, PAL.sunMid, 1, PAL.ink);
+      panelText(ctx, 'PRESS R AGAIN   T CHANGE LEVEL', VW / 2, 236, 1, PAL.sunMid);
     }
   },
 
@@ -736,6 +739,7 @@ const Game = {
       this.t = 2.2;
       return;
     }
+    if (mode === 'lose') { this.state = 'end'; this.won = false; this.score = 207; this.t = 0.35; return; }
     if (mode === 'title') { this.state = 'title'; this.t = 0.35; return; }
 
     // hero scene: Daisy mid-bark-jump, action everywhere
