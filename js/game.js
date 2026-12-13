@@ -116,7 +116,7 @@ const Game = {
       if (edge(e.code)) {
         if (e.code === 'KeyM') AudioSys.toggleMute();
         if (e.code === 'KeyP' || e.code === 'Escape') this.togglePause();
-        if (e.code === 'KeyR') this.restart();
+        if (e.code === 'KeyR') this.toTitle();
         if (this.state === 'title') {
           if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.setTitleSel(0);
           else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.setTitleSel(1);
@@ -147,7 +147,7 @@ const Game = {
         this.startGame();
       }
       else if (this.state === 'play') this.barkQueued = true;
-      else if (this.state === 'end') this.restart();
+      else if (this.state === 'end') this.toTitle();
     });
     window.addEventListener('gamepadconnected', () => { this.padConnected = true; });
     window.addEventListener('gamepaddisconnected', () => { this.padConnected = false; });
@@ -214,7 +214,7 @@ const Game = {
     const meta = (gp.buttons[9] && gp.buttons[9].pressed) || (gp.buttons[8] && gp.buttons[8].pressed);
     if (meta && !this.padPrev.meta) {
       if (this.state === 'pause') this.togglePause();
-      else if (this.state === 'end') this.restart();
+      else if (this.state === 'end') this.toTitle();
     }
     this.padPrev.meta = meta;
   },
@@ -259,14 +259,8 @@ const Game = {
     else if (this.state === 'pause') { this.state = 'play'; this.showUI(false); }
   },
 
-  restart() {
-    if (this.state === 'title') return;
-    this.resetScene();
-    this.state = 'play';
-    this.showUI(false);
-  },
-
-  // Back to the level-select screen (T on the end screens).
+  // Back to the level-select screen: R anywhere, T on end screens,
+  // the pause menu button, or a click / pad meta button after a round.
   toTitle() {
     this.state = 'title';
     this.showUI(false);
@@ -287,7 +281,7 @@ const Game = {
     vm.addEventListener('input', () => AudioSys.setMusicVol(vm.value / 100));
     vs.addEventListener('input', () => { AudioSys.setSfxVol(vs.value / 100); AudioSys.blip(); });
     document.getElementById('btnResume').addEventListener('click', () => this.togglePause());
-    document.getElementById('btnRestart').addEventListener('click', () => this.restart());
+    document.getElementById('btnRestart').addEventListener('click', () => this.toTitle());
   },
 
   // ---------------- gameplay actions ----------------
@@ -676,7 +670,7 @@ const Game = {
       panelText(ctx, 'THE ICE CREAM AWAITS ANOTHER DAY...', VW / 2, 84);
       panelText(ctx, 'SCORE ' + Math.round(this.score) + ' / ' + TARGET_SCORE, VW / 2, 98, 1, PAL.sunMid);
       if (Math.sin(this.t * 4) > -0.4) {
-        panelText(ctx, 'PRESS R RETRY   T CHANGE LEVEL', VW / 2, 122, 1, PAL.sunMid);
+        panelText(ctx, 'PRESS R FOR LEVEL SELECT', VW / 2, 122, 1, PAL.sunMid);
       }
     }
   },
@@ -686,7 +680,7 @@ const Game = {
     panelText(ctx, 'PETS AND ICE CREAM EARNED!', VW / 2, 42, 1, PAL.sunMid);
     panelText(ctx, 'SCORE ' + Math.round(this.score), VW / 2, 56);
     if (Math.sin(this.t * 4) > -0.4) {
-      panelText(ctx, 'PRESS R AGAIN   T CHANGE LEVEL', VW / 2, 236, 1, PAL.sunMid);
+      panelText(ctx, 'PRESS R FOR LEVEL SELECT', VW / 2, 236, 1, PAL.sunMid);
     }
   },
 

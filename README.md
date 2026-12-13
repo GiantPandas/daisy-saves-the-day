@@ -47,7 +47,7 @@ playlist fetch will be blocked by the browser.)
 | Jump          | Space (hold for height)       | A (hold for height)  |
 | Bark          | J, K, X, Z or click           | X / B / Y            |
 | Pause         | P or Esc                      | Start                |
-| Restart       | R                             | —                    |
+| Level select  | R anytime, T on end screens, pause menu button | Start / Back on end screens |
 | Pick level (title) | Click a card, `1`/`2`, or ←/→ + any key | Stick ←/→ toggle, A confirm |
 | Back to level select (after round) | T  | —                    |
 | Mute          | M                             | —                    |
