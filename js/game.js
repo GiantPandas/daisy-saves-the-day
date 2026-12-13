@@ -69,21 +69,20 @@ const Game = {
     this.owner = new Owner();
     this.peds = []; this.treats = []; this.cars = [];
     this.butterflies = [];
-    for (let i = 0; i < 5; i++) this.spawnButterfly();
+    for (let i = 0; i < 3; i++) this.spawnButterfly(); // start with three, spawn in over time
     Particles.list = []; Popups.list = [];
     this.score = 0; this.combo = 0; this.comboT = 0;
     this.timeLeft = ROUND_TIME; this.barkCooldown = 0;
-    this.pedTimer = 1.2; this.bfTimer = 0; this.carTimer = 5; this.treatTimer = 3.5;
+    this.pedTimer = 1.2; this.bfTimer = 5; this.carTimer = 5; this.treatTimer = 3.5;
     this.won = false;
   },
 
   spawnButterfly() {
     const zone = Math.random();
     let x, y;
-    if (zone < 0.3) { x = 16 + Math.random() * 70; y = 150 + Math.random() * 35; }
-    else if (zone < 0.6) { x = 100 + Math.random() * 290; y = 145 + Math.random() * 55; }
-    else if (zone < 0.82) { x = 150 + Math.random() * 250; y = 190 + Math.random() * 24; }
-    else { x = 60 + Math.random() * 330; y = 98 + Math.random() * 37; } // high flyers need the super jump
+    if (zone < 0.45) { x = 16 + Math.random() * 70; y = 172 + Math.random() * 38; }   // low: normal jump
+    else if (zone < 0.8) { x = 100 + Math.random() * 290; y = 168 + Math.random() * 42; } // low-mid spread
+    else { x = 60 + Math.random() * 330; y = 105 + Math.random() * 45; }               // high: boosted jump only
     this.butterflies.push(new Butterfly(x, y));
   },
 
@@ -315,9 +314,11 @@ const Game = {
       this.pedTimer = Math.max(1.5, 5.2 - progress * 3.7);
     }
     this.bfTimer -= dt;
-    if (this.bfTimer <= 0 && this.butterflies.length < 5) {
+    // population grows as the round heats up
+    const bcap = 4 + Math.floor(progress * 2);
+    if (this.bfTimer <= 0 && this.butterflies.length < bcap) {
       this.spawnButterfly();
-      this.bfTimer = 1.6;
+      this.bfTimer = 6.5;
     }
     this.carTimer -= dt;
     if (this.carTimer <= 0) {
@@ -549,10 +550,10 @@ const Game = {
     const jog = new Pedestrian('jogger'); jog.x = 372; jog.dir = -1; this.peds.push(jog);
 
     this.butterflies = [];
-    this.butterflies.push(new Butterfly(60, 160));
-    this.butterflies.push(new Butterfly(258, 160));
-    this.butterflies.push(new Butterfly(320, 145));
-    this.butterflies.push(new Butterfly(150, 195));
+    this.butterflies.push(new Butterfly(60, 185));
+    this.butterflies.push(new Butterfly(258, 178));
+    this.butterflies.push(new Butterfly(320, 120)); // high flyer, needs the boost
+    this.butterflies.push(new Butterfly(150, 200));
 
     this.treats.push(new Treat(268, 168, 40, -30));
     this.owner.startThrow(268);

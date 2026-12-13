@@ -385,13 +385,17 @@ class Butterfly {
   update(dt, t, daisy) {
     if (this.flushT > 0) {
       this.flushT -= dt;
+      // flutter away mostly sideways with a gentle rise, so they never
+      // ratchet above the boosted jump's reach
       const away = this.x < daisy.x ? -1 : 1;
-      this.x += away * 65 * dt;
-      this.y -= 45 * dt;
-      if (this.flushT <= 0) { this.hx = clamp(this.x, 20, 400); this.hy = clamp(this.y, 92, 214); }
+      this.x += away * 60 * dt;
+      this.y -= 18 * dt;
+      if (this.flushT <= 0) { this.hx = clamp(this.x, 20, 400); this.hy = clamp(this.y, 100, 212); }
     } else {
+      // only flush when Daisy is on the ground close by: jumping at them
+      // should land the catch, not send them fleeing mid-air
       const d = Math.hypot(daisy.x - this.x, (daisy.y - 10) - this.y);
-      if (d < 34 && daisy.barkT <= 0) { this.flushT = 0.9; return; }
+      if (d < 24 && daisy.onGround && daisy.barkT <= 0) { this.flushT = 0.8; return; }
       this.x = this.hx + Math.sin(t * 0.7 + this.seed) * 14;
       this.y = this.hy + Math.sin(t * 1.3 + this.seed * 2) * 8;
     }
