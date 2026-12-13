@@ -541,13 +541,22 @@ class Owner {
 }
 
 // ---------------- ambient traffic ----------------
-const CAR_COLORS = ['#2fb5a5', '#ff7a59', '#e8b23a', '#f2f2f2', '#4f8fdc'];
+// Car models carry their own shade trios so the polish pass reads at scale.
+const CAR_MODELS = [
+  { body: '#2fb5a5', dark: '#1f8a7c', lite: '#6fdccd' },
+  { body: '#ff7a59', dark: '#d05a3c', lite: '#ffa88c' },
+  { body: '#e8b23a', dark: '#bf8d24', lite: '#ffd36e' },
+  { body: '#f2f2f2', dark: '#c2c2c2', lite: '#ffffff' },
+  { body: '#4f8fdc', dark: '#3670b4', lite: '#8ab8ef' },
+  { body: '#b78bff', dark: '#8f5fd9', lite: '#d4b3ff' },
+];
 class Car {
   constructor() {
     this.dir = Math.random() < 0.5 ? 1 : -1;
-    this.x = this.dir === 1 ? -40 : VW + 40;
-    this.speed = 62 + Math.random() * 30;
-    this.color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+    this.x = this.dir === 1 ? -60 : VW + 60;
+    this.speed = 55 + Math.random() * 28;
+    this.model = CAR_MODELS[Math.floor(Math.random() * CAR_MODELS.length)];
+    this.rack = Math.random() < 0.4; // some haul a roof rack + suitcase
     this.gone = false;
     this.puffT = 0;
   }
@@ -556,24 +565,69 @@ class Car {
     this.puffT -= dt;
     if (this.puffT <= 0) {
       this.puffT = 0.35;
-      Particles.emit(this.x - this.dir * 15, 262, -this.dir * 8, -6, 0, 0.5, PAL.cloudShade, 1);
+      Particles.emit(this.x - this.dir * 46, 262, -this.dir * 8, -6, 0, 0.5, PAL.cloudShade, 1);
     }
-    if (this.x < -50 || this.x > VW + 50) this.gone = true;
+    if (this.x < -70 || this.x > VW + 70) this.gone = true;
   }
   draw(ctx) {
-    // full-size car: as tall as Daisy and then some
-    const y = 264 + Math.round(Math.sin(this.x * 0.1) * 0.5);
-    blob(ctx, this.x, y - 10, 20, 6, this.color);          // body
-    px(ctx, this.x - 11, y - 19, 22, 9, this.color);       // cabin
-    px(ctx, this.x - 11, y - 19, 22, 1, PAL.trim);         // roof highlight
-    px(ctx, this.x - 9, y - 18, 8, 6, PAL.skyLow);         // windows
-    px(ctx, this.x + 2, y - 18, 8, 6, PAL.skyLow);
-    px(ctx, this.x - 11, y - 10, 22, 1, PAL.asphaltDark);  // body shade line
-    blob(ctx, this.x - 11, y - 2, 4, 4, PAL.ink);          // wheels
-    blob(ctx, this.x + 11, y - 2, 4, 4, PAL.ink);
-    blob(ctx, this.x - 11, y - 2, 2, 2, PAL.metal);        // hubs
-    blob(ctx, this.x + 11, y - 2, 2, 2, PAL.metal);
-    px(ctx, this.x + (this.dir === 1 ? 18 : -20), y - 9, 3, 3, PAL.sunMid);   // headlight
-    px(ctx, this.x + (this.dir === 1 ? -20 : 18), y - 9, 2, 3, PAL.hydrant);  // tail light
+    const m = this.model;
+    const d = this.dir;
+    const y = 264; // wheel base line
+    const bob = Math.round(Math.sin(this.x * 0.1) * 0.5);
+    const cy = y + bob;
+
+    // ground shadow keeps it planted on the asphalt
+    blob(ctx, this.x, 268, 42, 3, PAL.asphaltDark);
+
+    // roof rack cargo (behind the cabin silhouette)
+    if (this.rack) {
+      px(ctx, this.x - 14, cy - 36, 28, 3, PAL.woodDark);
+      px(ctx, this.x - 6, cy - 40, 14, 4, '#8a5a3b');
+      px(ctx, this.x - 1, cy - 40, 2, 4, PAL.treatDark);
+    }
+
+    // body tub + cabin greenhouse
+    blob(ctx, this.x, cy - 8, 42, 8, m.body);
+    px(ctx, this.x - 20, cy - 32, 40, 20, m.body);
+    px(ctx, this.x - 20, cy - 32, 40, 2, m.lite);   // roof highlight
+    blob(ctx, this.x - 26, cy - 8, 9, 6, m.body);   // fender bulges
+    blob(ctx, this.x + 26, cy - 8, 9, 6, m.body);
+
+    // glass: windshield + rear window with a B-pillar between
+    const wx0 = d === 1 ? this.x + 2 : this.x - 18;
+    const wx1 = d === 1 ? this.x - 18 : this.x + 2;
+    px(ctx, wx0, cy - 28, 16, 10, PAL.skyLow);
+    px(ctx, wx1, cy - 28, 16, 10, PAL.skyLow);
+    plot(ctx, wx0 + 2, cy - 27, '#ffffff');         // glints
+    plot(ctx, wx0 + 3, cy - 26, '#ffffff');
+    plot(ctx, wx1 + 2, cy - 27, '#ffffff');
+    plot(ctx, wx1 + 3, cy - 26, '#ffffff');
+    px(ctx, this.x - 1, cy - 30, 3, 14, m.dark);    // B-pillar
+    px(ctx, wx0, cy - 19, 16, 1, PAL.metalDark);    // glass bottom trim
+
+    // bodywork: skirt shade, hood/trunk highlights, door seam + handle
+    px(ctx, this.x - 42, cy - 4, 84, 2, m.dark);
+    const hood = d === 1 ? this.x + 16 : this.x - 40;
+    px(ctx, hood, cy - 12, 24, 2, m.lite);
+    px(ctx, d === 1 ? this.x - 40 : this.x + 22, cy - 12, 18, 1, m.lite);
+    px(ctx, this.x + (d === 1 ? -6 : 5), cy - 26, 1, 12, m.dark);
+    px(ctx, this.x + (d === 1 ? -3 : 8), cy - 20, 2, 1, PAL.metal);
+    px(ctx, d === 1 ? this.x + 20 : this.x - 22, cy - 26, 2, 2, m.dark); // mirror
+
+    // bumpers, lamps
+    px(ctx, d === 1 ? this.x + 42 : this.x - 46, cy - 10, 4, 3, PAL.metal);
+    px(ctx, d === 1 ? this.x - 46 : this.x + 42, cy - 10, 4, 3, PAL.metal);
+    px(ctx, d === 1 ? this.x + 40 : this.x - 43, cy - 14, 3, 4, PAL.sunMid);
+    plot(ctx, d === 1 ? this.x + 39 : this.x + 44, cy - 13, PAL.sunCore);
+    px(ctx, d === 1 ? this.x - 43 : this.x + 41, cy - 14, 2, 4, PAL.hydrant);
+
+    // wheels with turning hubs
+    for (const side of [-1, 1]) {
+      const wx = this.x + side * 26;
+      blob(ctx, wx, cy, 6, 6, PAL.ink);
+      blob(ctx, wx, cy, 3, 3, PAL.metal);
+      const spoke = Math.floor(this.x / 7) % 4;
+      plot(ctx, wx + (spoke === 0 ? 2 : spoke === 2 ? -2 : 0), cy + (spoke === 1 ? 2 : spoke === 3 ? -2 : 0), PAL.metalDark);
+    }
   }
 }
