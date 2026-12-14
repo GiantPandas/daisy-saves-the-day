@@ -1,8 +1,8 @@
 // ============================================================
-// The scene: sunny corner lot. Static parts (house, streets,
-// fence, yard props) are pre-rendered once to an offscreen
-// canvas; sky, sun rays, clouds, birds and chimney smoke are
-// animated on top each frame.
+// The scene: sunny corner lot. Static parts (sky ramp, house,
+// streets, fence, yard props) are pre-rendered once to
+// offscreen canvases; sun rays, clouds, birds and chimney
+// smoke are animated on top each frame.
 // ============================================================
 'use strict';
 
@@ -28,6 +28,7 @@ const World = {
     const ctx = this.bg.getContext('2d');
     const rnd = mulberry32(20261213);
 
+    this._buildSky();
     this._distant(ctx, rnd);
     this._streetAndWalk(ctx, rnd);
     this._crossStreet(ctx);
@@ -55,12 +56,22 @@ const World = {
       blob(ctx, x, y, 3 + rnd() * 4, 2 + rnd() * 2, rnd() < 0.5 ? this.C('treeLine') : this.C('treeLineDark'));
       if (this.snowy()) plot(ctx, x, y - 2, PAL.snow); // snow dusting
     }
-    for (let i = 0; i < 60; i++) {
-      plot(ctx, rnd() * VW, 146 + rnd() * 48, this.C('grassDark'));
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * VW, y = 146 + rnd() * 48;
+      plot(ctx, x, y, this.C('grassDark'));
+      if (i % 3 === 0) px(ctx, x, y, 2, 1, this.C('grassDark'));
     }
-    // tree line blobs — evergreens in winter, with snow caps on top
+    // tiny wildflowers dotting the far field
+    if (!this.snowy()) {
+      for (let i = 0; i < 16; i++) {
+        plot(ctx, rnd() * VW, 152 + rnd() * 40, rnd() < 0.5 ? '#ffffff' : PAL.sunMid);
+      }
+    }
+    // tree line blobs — evergreens in winter, with snow caps on top;
+    // varied heights and a few gaps keep the wall from reading flat
     for (let x = -6; x < VW + 6; x += 7) {
-      const h = 6 + rnd() * 8;
+      if (rnd() < 0.13) continue; // breathing gaps in the canopy
+      const h = 5 + rnd() * 12;
       blob(ctx, x, LAYOUT.horizonY - 4 - h / 2, 5, h / 2 + 2, this.C('treeLineDark'));
       if (this.snowy()) {
         plot(ctx, x - 1, LAYOUT.horizonY - 6 - h, PAL.snow);
@@ -68,8 +79,10 @@ const World = {
       }
     }
     for (let x = -2; x < VW + 4; x += 11) {
-      const h = 4 + rnd() * 6;
+      const h = 4 + rnd() * 8;
       blob(ctx, x, LAYOUT.horizonY - 5 - h / 2, 4, h / 2 + 1, this.C('treeLine'));
+      plot(ctx, x - 1, LAYOUT.horizonY - 6 - h, this.C('grassLite')); // lit crown
+      plot(ctx, x + 1, LAYOUT.horizonY - 5 - h, this.C('grassLite'));
       if (this.snowy()) plot(ctx, x, LAYOUT.horizonY - 7 - h, PAL.snow);
     }
     // neighbor house peeking on the far left
@@ -106,7 +119,7 @@ const World = {
       }
     }
     // zebra stripes where it meets the main street (drawn over asphalt)
-    for (let x = 420; x <= 472; x += 8) px(ctx, x, 250, 4, 18, PAL.line);
+    for (let x = 421; x <= 471; x += 9) px(ctx, x, 250, 3, 16, PAL.line);
     px(ctx, 416, 245, 62, 1, PAL.concreteShade); // far curb of the intersection
   },
 
@@ -201,6 +214,11 @@ const World = {
     px(ctx, bx + bw - 6, topY, 6, baseY - topY, PAL.wallShade);
     px(ctx, bx, topY, 3, baseY - topY, PAL.trim);
     px(ctx, bx + bw - 3, topY, 3, baseY - topY, PAL.trim);
+    // eave shadow + faint siding seams give the flat wall depth
+    ctx.globalAlpha = 0.45;
+    px(ctx, bx + 3, topY + 1, bw - 6, 2, PAL.wallShade);
+    for (let y = topY + 9; y < baseY - 5; y += 11) px(ctx, bx + 3, y, bw - 6, 1, PAL.wallShade);
+    ctx.globalAlpha = 1;
     // foundation
     px(ctx, bx, baseY - 4, bw, 4, PAL.crack);
 
@@ -253,6 +271,10 @@ const World = {
       plot(ctx, x + 1, y0, PAL.fence);
       px(ctx, x + 2, y0 + 1, 1, y1 - y0 - 1, PAL.fenceShade);
     }
+    // soft contact shadow where the fence meets the lawn
+    ctx.globalAlpha = 0.28;
+    px(ctx, 4, y1, 400, 2, this.C('grassDark'));
+    ctx.globalAlpha = 1;
   },
 
   // ---------- shade tree (butterfly habitat) ----------
@@ -411,21 +433,20 @@ const World = {
 
   // ---------- animated sky ----------
   drawSky(ctx, t) {
-    px(ctx, 0, 0, VW, 42, this.C('skyTop'));
-    px(ctx, 0, 42, VW, 40, this.C('skyMid'));
-    px(ctx, 0, 82, VW, 30, this.C('skyLow'));
-    px(ctx, 0, 112, VW, LAYOUT.horizonY - 112, this.C('skyHorizon'));
-    // dithered transitions for that retro gradient feel
-    this._ditherRow(ctx, 42, this.C('skyTop'), this.C('skyMid'));
-    this._ditherRow(ctx, 82, this.C('skyMid'), this.C('skyLow'));
-    this._ditherRow(ctx, 112, this.C('skyLow'), this.C('skyHorizon'));
+    ctx.drawImage(this.sky, 0, 0);
 
-    // sun with slow rotating rays (pale winter sun in the snow level)
+    // sun: breathing halo, shimmering rays, then the disc
     const sx = 398, sy = 44;
+    ctx.globalAlpha = 0.32 + Math.sin(t * 0.8) * 0.12;
+    ringPix(ctx, sx, sy, 18, this.C('sunRay'));
+    ctx.globalAlpha = 0.16;
+    ringPix(ctx, sx, sy, 21, this.C('sunRay'));
+    ctx.globalAlpha = 1;
     for (let i = 0; i < 12; i++) {
       const a = t * 0.12 + (i * Math.PI) / 6;
+      const r1 = 25 + Math.sin(t * 0.9 + i * 1.7) * 3;
       linePix(ctx, sx + Math.cos(a) * 17, sy + Math.sin(a) * 17,
-                   sx + Math.cos(a) * 27, sy + Math.sin(a) * 27, this.C('sunRay'));
+                   sx + Math.cos(a) * r1, sy + Math.sin(a) * r1, this.C('sunRay'));
     }
     blob(ctx, sx, sy, 15, 15, this.C('sunMid'));
     blob(ctx, sx, sy, 11, 11, this.C('sunCore'));
@@ -437,9 +458,11 @@ const World = {
       blob(ctx, x, y + 2 * s, 10 * s, 4 * s, PAL.cloudShade);
       blob(ctx, x - 7 * s, y + 2 * s, 6 * s, 3 * s, PAL.cloudShade);
       blob(ctx, x + 7 * s, y + 2 * s, 7 * s, 3 * s, PAL.cloudShade);
+      blob(ctx, x - 11 * s, y + 1 * s, 4 * s, 2 * s, PAL.cloudShade); // trailing shade lobe
       blob(ctx, x, y, 10 * s, 4 * s, PAL.cloud);
       blob(ctx, x - 7 * s, y, 6 * s, 3 * s, PAL.cloud);
       blob(ctx, x + 7 * s, y, 7 * s, 3 * s, PAL.cloud);
+      blob(ctx, x + 2 * s, y - 3 * s, 5 * s, 2.5 * s, PAL.cloud); // top puff
     }
 
     // occasional bird flock crossing the sky
@@ -456,10 +479,23 @@ const World = {
     }
   },
 
-  _ditherRow(ctx, y, cA, cB) {
-    for (let x = 0; x < VW; x += 2) {
-      plot(ctx, x, y - 1, cB);
-      plot(ctx, x + 1, y, cA);
+  // Baked sky: a 13-step staircase ramp between the four anchor colors.
+  // Small steps keep it reading as one smooth gradient instead of hard
+  // bands with dotted seams (rebuilt whenever the theme changes).
+  _buildSky() {
+    this.sky = document.createElement('canvas');
+    this.sky.width = VW; this.sky.height = LAYOUT.horizonY;
+    const ctx = this.sky.getContext('2d');
+    const anchors = [this.C('skyTop'), this.C('skyMid'), this.C('skyLow'), this.C('skyHorizon')];
+    const cols = [];
+    for (let s = 0; s < anchors.length - 1; s++) {
+      for (let k = 0; k < 4; k++) cols.push(mixHex(anchors[s], anchors[s + 1], k / 4));
+    }
+    cols.push(anchors[anchors.length - 1]);
+    const H = this.sky.height, n = cols.length;
+    for (let i = 0; i < n; i++) {
+      const y0 = Math.round((i * H) / n), y1 = Math.round(((i + 1) * H) / n);
+      px(ctx, 0, y0, VW, y1 - y0, cols[i]);
     }
   },
 

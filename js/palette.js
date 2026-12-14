@@ -190,3 +190,11 @@ function mulberry32(a) {
 }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
+
+// Blend two '#rrggbb' colors — used for the smooth retro sky ramp.
+function mixHex(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (sh) => Math.round(((pa >> sh) & 255) + (((pb >> sh) & 255) - ((pa >> sh) & 255)) * t);
+  const v = (1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0);
+  return '#' + v.toString(16).slice(1);
+}
