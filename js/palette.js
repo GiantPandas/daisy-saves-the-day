@@ -128,9 +128,29 @@ const WINTER_MAP = {
 };
 
 // ---------- tiny drawing helpers (all integer-snapped) ----------
+// px() is transform-aware: entity draws run inside ctx.translate/scale with
+// fractional factors (Daisy 0.8x, peds 1.25x), and fillRect under those
+// transforms anti-aliases — smearing blend-color fringe along every sprite
+// edge that the pixelated upscale then blows into visible blocks. So when a
+// scaled/translated transform is active we map the rect through the matrix
+// and snap it to whole device pixels. Identity contexts (pre-rendered scene,
+// HUD) take the classic fast path, unchanged.
 function px(ctx, x, y, w, h, c) {
+  const m = ctx.getTransform();
+  if (!m.b && !m.c && m.a === 1 && m.d === 1) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    return;
+  }
+  const ax = m.a * x + m.c * y + m.e, bx = m.a * (x + w) + m.c * (y + h) + m.e;
+  const ay = m.b * x + m.d * y + m.f, by = m.b * (x + w) + m.d * (y + h) + m.f;
+  const x0 = Math.round(Math.min(ax, bx)), x1 = Math.round(Math.max(ax, bx));
+  const y0 = Math.round(Math.min(ay, by)), y1 = Math.round(Math.max(ay, by));
   ctx.fillStyle = c;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  ctx.restore();
 }
 
 // Filled pixel ellipse built from row spans (crisp, no AA).

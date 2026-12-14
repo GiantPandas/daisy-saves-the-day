@@ -173,8 +173,11 @@ class Daisy {
 
   drawShadow(ctx) {
     const air = this.baseY - this.y;
-    const rx = clamp(7 - air / 10, 3, 7);
+    const rx = clamp(8 - air / 10, 3, 8);
     blob(ctx, this.x, this.baseY + 2, rx, 2, World.theme === 'snowy' ? PAL.snowDeep : PAL.grassDark);
+    // darker core grounds her and makes her pop off bright ground
+    blob(ctx, this.x, this.baseY + 2, Math.max(2, rx - 3), 1,
+      World.theme === 'snowy' ? '#9db6d4' : '#357c33');
   }
 
   draw(ctx) {
