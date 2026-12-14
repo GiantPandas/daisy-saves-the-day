@@ -104,6 +104,7 @@ const PAL = {
   snow: '#f2f7ff',
   snowShade: '#d7e4f2',
   snowDeep: '#b9cce4',
+  snowCover: '#eaf2fc', // large snow surfaces read bluer than focal caps
 
   // --- misc ---
   treat: '#e8b264',
@@ -116,12 +117,13 @@ const PAL = {
 // Winter (snowy level) scene-color overrides; any key not listed falls
 // back to the sunny palette entry. World.C() does the lookup.
 const WINTER_MAP = {
-  skyTop: '#4787cd', skyMid: '#86c0ec', skyLow: '#c4e2f8', skyHorizon: '#eaf4fb',
+  skyTop: '#4180c6', skyMid: '#7ab7e7', skyLow: '#a9d0ef', skyHorizon: '#d9e8f6',
   sunCore: '#fff9e2', sunMid: '#ffedb0', sunRay: '#ffe08a',
-  haze: '#e8f2fa',
+  haze: '#dce9f5',
   treeLine: '#3c6e4c', treeLineDark: '#2d5639', // evergreens
-  grass: '#eef4fc', grassDark: '#cfddef', grassLite: '#ffffff',
-  concrete: '#dde7f0', concreteShade: '#bdcbdc', crack: '#a8b8cc', curb: '#ccd9e6',
+  grass: '#e3ecf8', grassDark: '#c2d4ea', grassLite: '#f4f9ff',
+  concrete: '#d3deeb', concreteShade: '#b4c3d6', crack: '#a2b3ca', curb: '#c6d5e4',
+  asphalt: '#737d92', asphaltDark: '#5c6579', // icy road anchors the scene under all that snow
   water: '#bcdcf0', // frozen bowl
 };
 

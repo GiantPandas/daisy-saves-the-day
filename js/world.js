@@ -107,7 +107,7 @@ const World = {
       px(ctx, x0 - sw, y, 1, 1, this.C('curb'));
       px(ctx, x1, y, Math.round(sw * 0.8), 1, this.C('concrete'));
       // asphalt
-      px(ctx, x0, y, Math.round(x1 - x0), 1, PAL.asphalt);
+      px(ctx, x0, y, Math.round(x1 - x0), 1, this.C('asphalt'));
       if (this.snowy()) { // plow drifts hugging the road edges
         px(ctx, x0, y, 2, 1, PAL.snowShade);
         px(ctx, x1 - 2, y, 2, 1, PAL.snowShade);
@@ -125,14 +125,20 @@ const World = {
 
   // ---------- main street + sidewalk ----------
   _streetAndWalk(ctx, rnd) {
-    px(ctx, 0, LAYOUT.streetTopY, VW, VH - LAYOUT.streetTopY, PAL.asphalt);
-    px(ctx, 0, LAYOUT.streetTopY, VW, 2, PAL.asphaltDark);
+    px(ctx, 0, LAYOUT.streetTopY, VW, VH - LAYOUT.streetTopY, this.C('asphalt'));
+    px(ctx, 0, LAYOUT.streetTopY, VW, 2, this.C('asphaltDark'));
     for (let x = 4; x < VW; x += 18) px(ctx, x, 256, 10, 3, PAL.line);
     // cracks + manhole
-    linePix(ctx, 90, 250, 110, 266, PAL.asphaltDark);
-    linePix(ctx, 300, 262, 330, 252, PAL.asphaltDark);
+    linePix(ctx, 90, 250, 110, 266, this.C('asphaltDark'));
+    linePix(ctx, 300, 262, 330, 252, this.C('asphaltDark'));
     blob(ctx, 210, 263, 5, 3, PAL.metalDark);
     blob(ctx, 210, 263, 3, 2, PAL.metal);
+    if (this.snowy()) { // icy sheen patches on the plowed road
+      blob(ctx, 130, 259, 16, 3, '#7f8da6');
+      blob(ctx, 330, 263, 20, 3, '#7f8da6');
+      plot(ctx, 124, 258, '#dfe9f6');
+      plot(ctx, 336, 262, '#dfe9f6');
+    }
 
     px(ctx, 0, 232, VW, 14, this.C('concrete'));
     px(ctx, 0, 232, VW, 2, this.C('curb'));
@@ -184,7 +190,7 @@ const World = {
     const peakX = bx + bw / 2, peakY = 104;
     for (let y = peakY; y < topY; y++) {
       const hw = Math.round(((y - peakY) / (topY - peakY)) * (bw / 2 + 6));
-      px(ctx, peakX - hw, y, hw * 2 + 1, 1, snowy ? PAL.snow : PAL.roof);
+      px(ctx, peakX - hw, y, hw * 2 + 1, 1, snowy ? PAL.snowCover : PAL.roof);
     }
     for (let y = peakY + 3; y < topY; y += 4) {
       const hw = Math.round(((y - peakY) / (topY - peakY)) * (bw / 2 + 6));
@@ -531,13 +537,13 @@ const World = {
   // ---------- falling snow (drawn above the entities) ----------
   drawWeather(ctx, t) {
     if (!this.snowy()) return;
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 52; i++) {
       const sx = (i * 137.5) % VW;
       const sy = (i * 89.3) % VH;
       const fall = 13 + (i % 5) * 6;
       const y = (sy + t * fall) % VH;
       const x = (sx + t * (5 + (i % 3) * 4) + Math.sin(t * 1.3 + i * 2.1) * 9 + VH * 2) % VW;
-      ctx.globalAlpha = 0.45 + (i % 3) * 0.22;
+      ctx.globalAlpha = 0.35 + (i % 3) * 0.2;
       const big = i % 9 === 0;
       px(ctx, x, y, big ? 2 : 1, big ? 2 : 1, i % 7 === 0 ? PAL.snowDeep : '#ffffff');
       ctx.globalAlpha = 1;
